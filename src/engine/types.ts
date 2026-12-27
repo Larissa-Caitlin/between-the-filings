@@ -396,3 +396,51 @@ export interface Story {
   cantTell: StoryText[]
   questions: Question[]
 }
+
+export type BarTone = 'normal' | 'loss' | 'our-reading' | 'looks-wrong' | 'none'
+
+/** One year in a chart. Positions are percentages of the chart's full range, from its lowest point. */
+export interface ChartBar {
+  year: string
+  tone: BarTone
+  /** The lower and upper ends of the bar. Equal when there is no bar. */
+  from: number
+  to: number
+  below: boolean
+  /** "₹18.4 lakh", "Loss ₹3.1 lakh" or "No accounts". */
+  valueText: string
+  /** "Our reading", "Filed as 8.91 lakhs" and so on. */
+  notes: string[]
+  sources: FilingRef[]
+}
+
+export interface Chart {
+  bars: ChartBar[]
+  /** Where zero sits, as a percentage from the lowest point. */
+  zero: number
+  /** True when there are too many years to stand side by side. */
+  manyYears: boolean
+}
+
+/** What one filing says, for the panel that shows where a figure came from. */
+export interface FilingSource {
+  position: number
+  title: string
+  rows: { label: string; value: string }[]
+}
+
+export interface SwitchLabel {
+  id: string
+  title: string
+  /** The choice that uses our reading. */
+  on: string
+  /** The choice that shows what was filed. */
+  off: string
+}
+
+/** What a flipped switch changed on the page. */
+export interface ChangeMessage {
+  text: string
+  /** The year to look at. Null when no year changed. */
+  year: string | null
+}

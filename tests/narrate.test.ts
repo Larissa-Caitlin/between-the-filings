@@ -296,3 +296,22 @@ describe('the rest of the sample story', () => {
     expect(story(others['one year']!).chartNote).toBeNull()
   })
 })
+
+describe('events dated outside the accounts years', () => {
+  const joined = (id: string, filed: string, name: string): Rec => ({ id, form: 'Director joined', filed, name })
+
+  it('lists events before the first and after the last accounts year, with their sources', () => {
+    const s = story(company('Acme', joined('B', '2009-05-01', 'Asha'), joined('I', '2011-05-01', 'Ravi'), accounts(2010, 10), accounts(2012, 20), joined('A', '2014-05-01', 'Mina')))
+    expect(s.unplacedEvents.map((e) => [e.text, e.sources.map((r) => r.id)])).toEqual([
+      ['Asha joined as a director. This filing is dated 1 May 2009, outside the years with accounts.', ['B']],
+      ['Mina joined as a director. This filing is dated 1 May 2014, outside the years with accounts.', ['A']],
+    ])
+    expect(s.years[1]?.sentences.some((t) => t.text.includes('Ravi'))).toBe(true)
+  })
+
+  it('lists them when the file has no accounts', () => {
+    expect(story(company('Acme', joined('D', '2010-05-01', 'Asha'))).unplacedEvents.map((e) => e.text)).toEqual([
+      'Asha joined as a director. This filing is dated 1 May 2010, outside the years with accounts.',
+    ])
+  })
+})

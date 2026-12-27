@@ -20,12 +20,13 @@ import type {
   Story,
   StoryText,
   Unit,
+  StoryEvent,
   UnplacedEvent,
   YearEntry,
   YearStory,
 } from './types'
 
-const UNIT_NAMES: Record<Unit, string> = { rupees: 'rupees', lakhs: 'lakh', crores: 'crore' }
+export const UNIT_NAMES: Record<Unit, string> = { rupees: 'rupees', lakhs: 'lakh', crores: 'crore' }
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
 /** A change of up to this many percent reads as "about the same". */
@@ -59,7 +60,10 @@ export function narrate(file: LoadedFile, data: DecidedData): Story {
     headline: writeHeadline(context),
     keyNumbers: writeKeyNumbers(context),
     years: data.years.map((year, index) => writeYear(year, index, context)),
-    unplacedEvents: data.unplacedEvents.map((event) => writeUnplaced(event, context)),
+    unplacedEvents: [
+      ...data.events.filter((event) => event.outsideAccountsYears).map(writeOutside),
+      ...data.unplacedEvents.map((event) => writeUnplaced(event, context)),
+    ],
     findings: file.findings.map((finding) => writeFinding(finding, context)),
     chartNote: writeChartNote(context),
     cantTell: writeCantTell(context),
@@ -68,13 +72,6 @@ export function narrate(file: LoadedFile, data: DecidedData): Story {
 }
 
 function buildContext(file: LoadedFile, data: DecidedData): Context {
-  const shown = new Map<number, { revenue: Figure | null; profit: Figure | null }>()
-  for (const year of data.years) {
-    const used = year.revenue ?? year.profit
-    if (used) shown.set(used.position, { revenue: year.revenue, profit: year.profit })
-    for (const version of year.unusedVersions) shown.set(version.position, version)
-  }
-
   const accountsRefs = new Map<string, FilingRef[]>()
   for (const filing of file.filings) {
     const start = filing.financialYear?.startYear ?? null
@@ -101,10 +98,21 @@ function buildContext(file: LoadedFile, data: DecidedData): Context {
     data,
     findings: file.findings,
     filings: new Map(file.filings.map((filing) => [filing.position, filing])),
-    shown,
+    shown: figuresByFiling(data),
     accountsRefs,
     nearestAccounts,
   }
+}
+
+/** The figures as now shown, by the position of the filing they come from. */
+export function figuresByFiling(data: DecidedData): Map<number, { revenue: Figure | null; profit: Figure | null }> {
+  const shown = new Map<number, { revenue: Figure | null; profit: Figure | null }>()
+  for (const year of data.years) {
+    const used = year.revenue ?? year.profit
+    if (used) shown.set(used.position, { revenue: year.revenue, profit: year.profit })
+    for (const version of year.unusedVersions) shown.set(version.position, version)
+  }
+  return shown
 }
 
 // Headline
@@ -414,6 +422,12 @@ function describe(filing: Filing): string {
     default:
       return `a form we don't recognise, called ${quote(filing.form.trim())}`
   }
+}
+
+/** An event dated before the first or after the last accounts year, so no year entry lists it. */
+function writeOutside({ filing }: StoryEvent): StoryText {
+  const what = capitalise(describe(filing))
+  return say(`${what}. This filing is dated ${dateOf(filing.filed.iso)}, outside the years with accounts.`, [filing])
 }
 
 function writeUnplaced({ filing, reason }: UnplacedEvent, context: Context): StoryText {

@@ -1,1 +1,707 @@
-/* Placeholder. */
+:root {
+  --background: #f6f8fa;
+  --card: #ffffff;
+  --text: #16202e;
+  --quiet: #4a5667;
+  --accent: #0b5d66;
+  --loss: #b3372f;
+  --reading: #8a5a00;
+  --reading-tint: #fff4d6;
+  --line: #d9dfe6;
+  --empty: #7a8696;
+
+  color-scheme: light;
+  color: var(--text);
+  background: var(--background);
+  font: 400 1rem/1.5 'IBM Plex Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+button {
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page {
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 0 16px 64px;
+  overflow-wrap: anywhere;
+}
+
+.page > section,
+.chart-note {
+  margin-top: 48px;
+}
+
+.chart-note,
+.page > .profit-section {
+  margin-top: 24px;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.together {
+  white-space: nowrap;
+}
+
+.message {
+  padding: 48px 0;
+  font-size: 1.125rem;
+}
+
+/* Top line */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.company {
+  font-weight: 500;
+}
+
+.note {
+  color: var(--quiet);
+}
+
+/* Headline and key numbers */
+
+.page > .opening {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.3333;
+}
+
+.key-numbers {
+  border-top: 1px solid var(--line);
+}
+
+.key-number {
+  border-bottom: 1px solid var(--line);
+}
+
+p.key-number,
+.key-number > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 12px 0;
+}
+
+.key-number .value {
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 2rem;
+}
+
+/* Things that open */
+
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.key-number .label,
+.source > summary,
+.year h3 {
+  text-decoration: underline transparent;
+  text-underline-offset: 4px;
+}
+
+.key-number > summary .label::after,
+.source > summary::after,
+.year > summary::after {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 3px 10px;
+  border: solid var(--quiet);
+  border-width: 0 1.5px 1.5px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.key-number[open] > summary .label::after,
+.source[open] > summary::after,
+.year[open] > summary::after {
+  margin-bottom: -1px;
+  transform: rotate(225deg);
+}
+
+.source > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.source > summary::after {
+  flex: none;
+  border-color: currentcolor;
+}
+
+@media (hover: hover) {
+  .key-number > summary:hover .label,
+  .source > summary:hover,
+  .year > summary:hover h3 {
+    text-decoration-color: currentcolor;
+  }
+}
+
+.panel {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.filing + .filing {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.filing h4 {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.filing dl {
+  display: grid;
+  gap: 8px;
+}
+
+.filing dl > div {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.filing dt {
+  color: var(--quiet);
+}
+
+/* Names beside values where there is room, above them where there isn't. */
+@container (min-width: 16em) {
+  .filing dl > div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 16px;
+  }
+}
+
+@container (min-width: 30em) {
+  .filing dl > div {
+    grid-template-columns: 10rem 1fr;
+  }
+}
+
+/* Charts: one row per year on small screens */
+
+.hint {
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.chart {
+  margin-top: 16px;
+  padding: 8px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.bar > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: inherit;
+}
+
+.bar-content {
+  display: grid;
+  grid-template: 'year value' auto 'track track' 20px 'notes notes' auto / auto 1fr;
+  gap: 0 16px;
+  padding: 8px 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.bar-year {
+  grid-area: year;
+  color: var(--quiet);
+}
+
+.bar-value {
+  grid-area: value;
+  font-weight: 500;
+  text-align: right;
+}
+
+.bar-notes {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: notes;
+  gap: 0 16px;
+  color: var(--quiet);
+}
+
+.our-reading .bar-notes,
+.looks-wrong .bar-notes,
+.mark.our-reading,
+.mark.looks-wrong {
+  color: var(--reading);
+}
+
+.loss-text,
+.below .bar-value {
+  color: var(--loss);
+}
+
+.track {
+  position: relative;
+  grid-area: track;
+}
+
+/* The zero line */
+.track::before {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--zero) * 1%);
+  border-left: 1px solid var(--empty);
+  content: '';
+}
+
+.fill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(var(--from) * 1%);
+  width: calc((var(--to) - var(--from)) * 1%);
+  background: var(--accent);
+}
+
+.loss .fill {
+  background: var(--loss);
+}
+
+.our-reading .fill {
+  background: var(--reading-tint);
+  box-shadow: inset 0 0 0 2px var(--reading);
+}
+
+.looks-wrong .fill {
+  background: var(--reading);
+}
+
+.none .track::before {
+  border-left-style: dashed;
+}
+
+.none .bar-value {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.bar > button[aria-expanded='true'] .bar-year {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .bar > button:hover .bar-year {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.bar-panel > .panel {
+  margin: 4px 0 12px;
+  background: var(--background);
+}
+
+/* Year by year */
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--accent);
+  background: var(--card);
+  border: 1px solid var(--empty);
+  border-radius: 6px;
+}
+
+@media (hover: hover) {
+  .actions button:hover {
+    border-color: var(--accent);
+  }
+}
+
+.years {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.year {
+  border-bottom: 1px solid var(--line);
+}
+
+.year > summary {
+  position: relative;
+  display: grid;
+  gap: 4px 24px;
+  padding: 16px 32px 16px 0;
+}
+
+.year > summary::after {
+  position: absolute;
+  top: 24px;
+  right: 4px;
+  margin: 0;
+}
+
+.year[open] > summary::after {
+  margin: 0;
+}
+
+.year-name {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.year h3 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.year-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.sentences {
+  display: grid;
+  gap: 8px;
+  max-width: 680px;
+}
+
+.year > .sentences {
+  padding-bottom: 16px;
+}
+
+.unplaced .sentences {
+  margin-top: 12px;
+}
+
+.chart-note p {
+  max-width: 680px;
+}
+
+/* Breakpoints are in em, so larger browser text also gets the roomier layout. */
+@media (min-width: 40em) {
+  .page {
+    padding-inline: 32px;
+  }
+
+  .key-numbers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 24px;
+    border-top: 0;
+  }
+
+  .key-number {
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  p.key-number,
+  .key-number > summary {
+    flex-direction: column;
+    justify-content: start;
+  }
+
+  .year > summary,
+  .year > .sentences {
+    padding-left: 6.5rem;
+  }
+
+  .year-name {
+    position: absolute;
+    top: 18px;
+    left: 0;
+  }
+
+  .year-figures {
+    display: grid;
+    grid-template-columns: 11rem 10rem 1fr;
+  }
+}
+
+@media (min-width: 64em) {
+  h1 {
+    font-size: 2rem;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.3333;
+  }
+
+  .page > section {
+    margin-top: 64px;
+  }
+
+  .page > .opening {
+    grid-template-columns: 1fr 384px;
+    gap: 64px;
+    margin-top: 24px;
+  }
+
+  .page > .opening + .chart-section {
+    margin-top: 24px;
+  }
+
+  .page > .chart-section + .chart-section {
+    margin-top: 48px;
+  }
+
+  .key-numbers {
+    display: block;
+    border-top: 1px solid var(--line);
+  }
+
+  .key-number {
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  p.key-number,
+  .key-number > summary {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .key-number .value {
+    font-size: 1.75rem;
+  }
+
+  /* Charts: years side by side. Heights are in px, so a bar's place is its share of --height. */
+  .chart:not(.many) {
+    --height: 200;
+    --head: 2.75rem;
+    --foot: 0px;
+
+    display: grid;
+    grid-template-columns: repeat(var(--years), minmax(0, 1fr));
+    padding: 8px 16px 16px;
+  }
+
+  .chart.profit:not(.many) {
+    --height: 140;
+    --head: 4rem;
+  }
+
+  .chart.has-losses:not(.many) {
+    --foot: 4rem;
+  }
+
+  .chart:not(.many) .bar {
+    grid-row: 1;
+  }
+
+  .chart:not(.many) .bar-panel {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .chart:not(.many) .bar-content {
+    grid-template:
+      'plot' calc(var(--head) + var(--height) * 1px + var(--foot))
+      'year' auto
+      'notes' auto / 1fr;
+    padding: 0 0 8px;
+    text-align: center;
+  }
+
+  .chart:not(.many) .bar-year {
+    padding-top: 8px;
+  }
+
+  .chart:not(.many) .bar-notes {
+    flex-direction: column;
+    padding: 0 4px;
+    text-wrap: balance;
+  }
+
+  .chart:not(.many) .track {
+    grid-area: plot;
+    margin: var(--head) 0 var(--foot);
+  }
+
+  .chart:not(.many) .track::before {
+    inset: auto 0 calc(var(--zero) * 1%) 0;
+    border-top: 1px solid var(--empty);
+    border-left: 0;
+  }
+
+  .chart:not(.many) .none .track::before {
+    border-top-style: dashed;
+  }
+
+  .chart:not(.many) .fill {
+    top: auto;
+    right: 20%;
+    bottom: calc(var(--from) * 1%);
+    left: 20%;
+    width: auto;
+    height: calc((var(--to) - var(--from)) * 1%);
+  }
+
+  .chart:not(.many) .bar-value {
+    z-index: 1;
+    grid-area: plot;
+    align-self: end;
+    margin-bottom: calc(var(--foot) + var(--to) * var(--height) / 100 * 1px + 4px);
+    padding: 0 4px;
+    text-align: center;
+  }
+
+  /* Move an amount to its own line first, and split it only if the column is narrower than it. */
+  .chart:not(.many) .bar-value .together {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .chart:not(.many) .below .bar-value {
+    align-self: start;
+    margin-top: calc(var(--head) + (100 - var(--from)) * var(--height) / 100 * 1px + 4px);
+    margin-bottom: 0;
+  }
+
+  .bar-panel > .panel {
+    margin: 8px 0 0;
+  }
+}
+
+@media print {
+  :root {
+    background: none;
+    font-size: 12px;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .actions,
+  .chart-section:first-of-type .hint {
+    display: none;
+  }
+
+  .bar-panel[hidden] {
+    display: block;
+  }
+
+  details::details-content {
+    height: auto;
+    content-visibility: visible;
+  }
+
+  .bar,
+  .filing,
+  .sentences > li {
+    break-inside: avoid;
+  }
+
+  .fill {
+    print-color-adjust: exact;
+  }
+}

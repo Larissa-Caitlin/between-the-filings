@@ -6,6 +6,10 @@ import { normaliseFilings } from './normalise'
 import { parseFilings } from './parse'
 import type { DecidedData, LoadError, LoadedFile, Story, SwitchChoices } from './types'
 
+export { buildCharts } from './chart'
+export { describeChange, labelSwitch, pageText, shownAsFiled } from './labels'
+export { createSourceReader } from './sources'
+export type { SourceReader } from './sources'
 export type * from './types'
 
 /** Reads a file's text. Run this once for each file. */

@@ -25,6 +25,11 @@ export function formatPercent(percent: number): string {
   return `${percent < 0 ? '-' : '+'}${indianCommas(Math.floor(tenths / 10))}${decimal}%`
 }
 
+/** The value and unit as filed: 8.91 lakhs. Only adds commas to whole numbers. */
+export function formatFiled(value: number, unit: string): string {
+  return `${formatCount(value)} ${unit.trim()}`
+}
+
 /** 15000 becomes 15,000. */
 export function formatCount(count: number): string {
   if (!Number.isSafeInteger(count)) return String(count)
