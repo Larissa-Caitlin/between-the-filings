@@ -34,6 +34,9 @@ export const pageText = {
   resetDone: 'Everything is back to our reading.',
   resetUndone: 'Your choices are back.',
   toSwitches: 'Go to the choices',
+  canDisagree: 'You can disagree with us. Pick another option and the whole page updates.',
+  seeWhyOrChange: 'See why, or change it',
+  seeWhy: 'See why',
   undo: 'Undo',
   redo: 'Redo',
   close: 'Close',
@@ -53,8 +56,11 @@ const GROUP_TITLES: [FindingGroup, string][] = [
   ['worth-knowing', 'Good to know'],
 ]
 
-/** Counts the findings and puts them in groups. */
-export function groupFindings({ findings }: Story): FindingsOverview {
+/** Counts the findings and puts them in groups. Findings with a switch come first, in the order of the switches. */
+export function groupFindings(story: Story, { switches }: DecidedData): FindingsOverview {
+  const order = new Map(switches.map((s, index) => [s.id, index]))
+  const place = ({ findingId }: Story['findings'][number]) => order.get(findingId) ?? switches.length
+  const findings = [...story.findings].sort((a, b) => place(a) - place(b))
   const things = `${formatCount(findings.length)} ${findings.length === 1 ? 'thing' : 'things'}`
   return {
     title: findings.length === 0 ? 'We found nothing to point out in these records' : `We found ${things} in these records`,
@@ -102,18 +108,10 @@ export function labelSwitch(finding: Finding): SwitchLabel | null {
   }
 }
 
-/** "1 of 3 figures shown as filed". Null when every switch uses our reading. */
+/** "1 of 3 choices set to as filed". Null when every switch uses our reading. */
 export function shownAsFiled({ switches }: DecidedData): string | null {
-  const off = switches.filter((s) => !s.on)
-  const dates = off.filter((s) => s.type === 'loan-order').length
-  const figures = off.length - dates
-  const parts: string[] = []
-  if (figures > 0) parts.push(`${figures} of ${switches.length} figures shown as filed`)
-  if (dates > 0) {
-    const text = dates === 1 ? 'loan repayment date shown as filed' : `${dates} loan repayment dates shown as filed`
-    parts.push(parts.length > 0 ? text : text.charAt(0).toUpperCase() + text.slice(1))
-  }
-  return parts.length > 0 ? parts.join(', ') : null
+  const off = switches.filter((s) => !s.on).length
+  return off === 0 ? null : `${off} of ${switches.length} ${switches.length === 1 ? 'choice' : 'choices'} set to as filed`
 }
 
 /** Says what changed when one switch was flipped. Kept short, as it sits over the page on a phone. */

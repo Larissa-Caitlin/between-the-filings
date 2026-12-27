@@ -385,6 +385,13 @@ export interface FindingStory {
   sources: FilingRef[]
 }
 
+export interface ChartNote extends StoryText {
+  /** The finding that explains the first figure it mentions. */
+  findingId: string | null
+  /** True when that finding has a switch. */
+  canChange: boolean
+}
+
 export interface Question extends StoryText {
   findingId: string
 }
@@ -396,7 +403,7 @@ export interface Story {
   unplacedEvents: StoryText[]
   findings: FindingStory[]
   /** Null when no figure is corrected or doubtful. */
-  chartNote: StoryText | null
+  chartNote: ChartNote | null
   cantTell: StoryText[]
   questions: Question[]
 }

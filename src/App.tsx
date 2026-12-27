@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChangeBar } from './components/ChangeBar'
 import { Chart } from './components/Chart'
-import { Findings } from './components/Findings'
+import { FindingLink, Findings } from './components/Findings'
 import type { Choice } from './components/Findings'
 import { Headline } from './components/Headline'
 import { Message } from './components/Message'
@@ -83,7 +83,7 @@ function Story({ file }: { file: LoadedFile }) {
       const label = finding && labelSwitch(finding)
       if (label) switches.set(id, { ...label, isOn: on })
     }
-    return { data, story, switches, charts: buildCharts(data), sources: createSourceReader(file, data), overview: groupFindings(story) }
+    return { data, story, switches, charts: buildCharts(data), sources: createSourceReader(file, data), overview: groupFindings(story, data) }
   }, [file, choices])
 
   useEffect(() => {
@@ -200,6 +200,11 @@ function Story({ file }: { file: LoadedFile }) {
           <p>
             <Words text={story.chartNote.text} />
           </p>
+          {story.chartNote.findingId !== null && (
+            <FindingLink findingId={story.chartNote.findingId}>
+              {story.chartNote.canChange ? pageText.seeWhyOrChange : pageText.seeWhy}
+            </FindingLink>
+          )}
           <SourceDetails refs={story.chartNote.sources} sources={sources} />
         </div>
       )}

@@ -166,9 +166,9 @@ describe('switch wording', () => {
   it('counts what is shown as filed', () => {
     const line = (choices: SwitchChoices) => shownAsFiled(applySwitches(sample, choices))
     expect(line({})).toBeNull()
-    expect(line({ [UNIT]: false })).toBe('1 of 3 figures shown as filed')
-    expect(line({ [LOAN]: false })).toBe('Loan repayment date shown as filed')
-    expect(line({ [UNIT]: false, [REVISED]: false, [LOAN]: false })).toBe('2 of 3 figures shown as filed, loan repayment date shown as filed')
+    expect(line({ [UNIT]: false })).toBe('1 of 3 choices set to as filed')
+    expect(line({ [LOAN]: false })).toBe('1 of 3 choices set to as filed')
+    expect(line({ [UNIT]: false, [REVISED]: false, [LOAN]: false })).toBe('3 of 3 choices set to as filed')
   })
   it('says what changed, both ways', () => {
     const change = (id: string) => {
@@ -197,8 +197,22 @@ describe('switch wording', () => {
 describe('findings, limits and questions on the page', () => {
   const storyFor = (file: LoadedFile, choices: SwitchChoices = {}) => tellStory(file, applySwitches(file, choices))
 
+  const overview = (file: LoadedFile) => groupFindings(storyFor(file), applySwitches(file))
+
+  it('puts judgements in the order of the switches', () => {
+    expect(overview(sample).groups[0]?.findings.map((f) => f.findingId)).toEqual([UNIT, REVISED, LOAN])
+  })
+  it('links the chart note to the finding that explains it', () => {
+    const note = (file: LoadedFile, choices: SwitchChoices = {}) => storyFor(file, choices).chartNote
+    expect(note(sample)).toMatchObject({ findingId: UNIT, canChange: true })
+    expect(note(sample, { [UNIT]: false, [REVISED]: false })).toMatchObject({ findingId: UNIT, canChange: true })
+    const doubtful = load(JSON.stringify({ filings: [accounts(2010, 500), accounts(2011, 1), accounts(2012, 900)] }))
+    expect(note(doubtful)).toMatchObject({ findingId: 'suspicious-unit:2011-12', canChange: false })
+    const revised = load(JSON.stringify({ filings: [accounts(2010, 10), accounts(2010, 12, 1, { id: 'B', filed: '2011-12-01' })] }))
+    expect(note(revised, { 'revised-accounts:2010-11': false })).toMatchObject({ findingId: 'revised-accounts:2010-11', canChange: true })
+  })
   it('counts and orders the findings', () => {
-    const { title, link, groups } = groupFindings(storyFor(sample))
+    const { title, link, groups } = overview(sample)
     expect(title).toBe('We found 12 things in these records')
     expect(link).toBe('See the 12 things we found in these records')
     expect(groups.map((g) => [g.title, g.count])).toEqual([
@@ -208,9 +222,9 @@ describe('findings, limits and questions on the page', () => {
   it('uses the right words for one finding and for none', () => {
     const annualReturn = { id: 'R', form: 'Annual return', filed: '2011-11-20', financial_year: '2010-11', shareholders: 2 }
     const none = load(JSON.stringify({ filings: [accounts(2010, 10), annualReturn] }))
-    expect(groupFindings(storyFor(none))).toEqual({ title: 'We found nothing to point out in these records', link: null, groups: [] })
+    expect(overview(none)).toEqual({ title: 'We found nothing to point out in these records', link: null, groups: [] })
     const one = load(JSON.stringify({ filings: [accounts(2010, 10), annualReturn, { id: 'X', form: 'Mystery', filed: '2011-11-21' }] }))
-    expect(groupFindings(storyFor(one))).toMatchObject({ title: 'We found 1 thing in these records', link: 'See the 1 thing we found in these records' })
+    expect(overview(one)).toMatchObject({ title: 'We found 1 thing in these records', link: 'See the 1 thing we found in these records' })
   })
   it('names the profit when only the profit changed', () => {
     const file = load(JSON.stringify({ filings: [accounts(2010, 10, 5), accounts(2010, 10, -3, { id: 'B', filed: '2011-12-01' })] }))
@@ -263,7 +277,7 @@ describe('findings, limits and questions on the page', () => {
     expect(story.unplacedEvents).toHaveLength(loan ? 1 : 0)
     // These never depend on a switch.
     expect(story.keyNumbers.map((k) => k.text)).toEqual(['₹11.25 crore', '₹1.02 crore', '2'])
-    expect(groupFindings(story).title).toContain('12 things')
+    expect(groupFindings(story, data).title).toContain('12 things')
     expect(shownAsFiled(data) === null).toBe(unit && revised && loan)
 
     // Every flip from here says what changed and where, and flipping back gives the same page.

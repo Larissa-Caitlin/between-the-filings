@@ -5,6 +5,7 @@ import { financialYearOf } from './decide'
 import { label } from './detect'
 import { quote, readUnit } from './normalise'
 import type {
+  ChartNote,
   DatedRef,
   DecidedData,
   Figure,
@@ -813,7 +814,8 @@ function unknownYearNote(refs: readonly FilingRef[]): string {
 
 // Chart note
 
-function writeChartNote({ data }: Context): StoryText | null {
+function writeChartNote(context: Context): ChartNote | null {
+  const { data } = context
   const parts: string[] = []
   const corrected = yearsMarked(data.years, 'our-reading')
   const doubtful = yearsMarked(data.years, 'looks-wrong')
@@ -832,10 +834,18 @@ function writeChartNote({ data }: Context): StoryText | null {
     parts.push(`the ${names(replaced)} figures come from ${replaced.length === 1 ? 'a version that was' : 'versions that were'} replaced later`)
   }
   if (parts.length === 0) return null
-  return say(
-    `${capitalise(clauses(parts))}.`,
-    [...corrected, ...doubtful, ...replaced].flatMap((year) => [year.revenue, year.profit]),
-  )
+  const figure = [...corrected, ...doubtful].map((year) => year.revenue ?? year.profit)[0]
+  const finding = figure
+    ? findingsOf(context, 'suspicious-unit').find((f) => f.filings[0]?.position === figure.position)
+    : findingsOf(context, 'revised-accounts').find((f) => f.financialYears[0] === replaced[0]?.year)
+  return {
+    ...say(
+      `${capitalise(clauses(parts))}.`,
+      [...corrected, ...doubtful, ...replaced].flatMap((year) => [year.revenue, year.profit]),
+    ),
+    findingId: finding?.id ?? null,
+    canChange: data.switches.some((s) => s.id === finding?.id),
+  }
 }
 
 // What the filings can't tell you

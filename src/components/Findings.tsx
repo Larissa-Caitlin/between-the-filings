@@ -52,12 +52,13 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
                 </div>
               )}
             </div>
+            {isJudgement && choices.size > 0 && <p>{pageText.canDisagree}</p>}
             {isJudgement && barFor(null)}
             <div className="findings">
               {findings.map((finding) =>
                 isJudgement ? (
                   <article key={finding.findingId} className="finding">
-                    <h4>
+                    <h4 id={`finding-${finding.findingId}`} tabIndex={-1}>
                       <Words text={finding.title} />
                     </h4>
                     <FindingBody finding={finding} choice={choices.get(finding.findingId)} sources={sources} onChoose={onChoose} />
@@ -65,7 +66,7 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
                   </article>
                 ) : (
                   <details key={finding.findingId} className="finding">
-                    <summary>
+                    <summary id={`finding-${finding.findingId}`}>
                       <h4>
                         <Words text={finding.title} />
                       </h4>
@@ -82,6 +83,20 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
   )
 }
 
+/** Goes to one finding, and opens it if it's closed. */
+export function FindingLink({ findingId, children }: { findingId: string; children: ReactNode }) {
+  const id = `finding-${findingId}`
+  const open = () => {
+    const details = document.getElementById(id)?.closest('details')
+    if (details) details.open = true
+  }
+  return (
+    <a className="link" href={`#${encodeURIComponent(id)}`} onClick={open}>
+      {children}
+    </a>
+  )
+}
+
 interface BodyProps {
   finding: FindingStory
   choice: Choice | undefined
@@ -92,37 +107,39 @@ interface BodyProps {
 function FindingBody({ finding, choice, sources, onChoose }: BodyProps) {
   return (
     <div className="finding-body">
-      <dl>
-        <div>
-          <dt>{pageText.found}</dt>
-          <dd>
-            <Words text={finding.found.text} />
-          </dd>
-        </div>
-        <div>
-          <dt>{pageText.did}</dt>
-          <dd>
-            <Words text={finding.did.text} />
-          </dd>
-        </div>
-      </dl>
-      {choice && (
-        <fieldset className="switch">
-          <legend>{choice.title}</legend>
-          {[true, false].map((on) => (
-            <label key={String(on)}>
-              <input
-                type="radio"
-                name={`switch-${choice.id}`}
-                checked={choice.isOn === on}
-                onChange={() => onChoose(choice.id, on)}
-              />
-              <span>{on ? choice.on : choice.off}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <SourceDetails refs={finding.sources} sources={sources} />
+      <div className="finding-parts">
+        <dl>
+          <div>
+            <dt>{pageText.found}</dt>
+            <dd>
+              <Words text={finding.found.text} />
+            </dd>
+          </div>
+          <div>
+            <dt>{pageText.did}</dt>
+            <dd>
+              <Words text={finding.did.text} />
+            </dd>
+          </div>
+        </dl>
+        {choice && (
+          <fieldset className="switch">
+            <legend>{choice.title}</legend>
+            {[true, false].map((on) => (
+              <label key={String(on)}>
+                <input
+                  type="radio"
+                  name={`switch-${choice.id}`}
+                  checked={choice.isOn === on}
+                  onChange={() => onChoose(choice.id, on)}
+                />
+                <span>{on ? choice.on : choice.off}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <SourceDetails refs={finding.sources} sources={sources} />
+      </div>
     </div>
   )
 }

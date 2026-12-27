@@ -548,6 +548,10 @@ section > .sentences,
   content: counter(question) '.';
 }
 
+.copy p:empty {
+  margin-left: -8px;
+}
+
 .copy {
   align-items: center;
 }
@@ -640,25 +644,25 @@ details.finding .finding-body {
   padding-bottom: 8px;
 }
 
-.finding-body {
+.finding-parts {
   display: grid;
   gap: 16px;
   justify-items: start;
 }
 
-.finding-body > dl {
+.finding-parts > dl {
   display: grid;
   gap: 12px;
   max-width: 680px;
 }
 
-.finding-body > dl dt {
+.finding-parts > dl dt {
   color: var(--quiet);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
 
-.finding-body > .source {
+.finding-parts > .source {
   width: 100%;
 }
 
@@ -771,6 +775,7 @@ details.finding .finding-body {
  */
 .opening,
 .chart-room,
+.finding-body,
 .year {
   container-type: inline-size;
 }
@@ -784,6 +789,14 @@ details.finding .finding-body {
 
   article.finding {
     padding: 24px;
+  }
+
+  .copy {
+    flex-direction: row-reverse;
+  }
+
+  .copy p:empty {
+    margin: 0 -8px 0 0;
   }
 }
 
@@ -879,6 +892,25 @@ details.finding .finding-body {
   .year-figures {
     display: grid;
     grid-template-columns: 11rem 10rem 1fr;
+  }
+}
+
+/* Judgements: the choices take the space on the right */
+@container (min-width: 52rem) {
+  article .finding-parts {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: auto 1fr;
+    gap: 16px 48px;
+  }
+
+  article .switch {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-content: start;
+  }
+
+  article .source {
+    grid-column: 1;
   }
 }
 

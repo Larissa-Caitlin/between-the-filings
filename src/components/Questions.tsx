@@ -45,10 +45,10 @@ function CopyButton({ text }: { text: string }) {
   }
   return (
     <div className="actions copy">
-      <p role="status">{result?.text === text ? result.message : ''}</p>
       <button type="button" onClick={copy}>
         {pageText.copyQuestions}
       </button>
+      <p role="status">{result?.text === text ? result.message : ''}</p>
     </div>
   )
 }
