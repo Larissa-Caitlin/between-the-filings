@@ -22,6 +22,18 @@
   box-sizing: border-box;
 }
 
+html {
+  /* App.tsx keeps the page still when a switch changes text above it. */
+  overflow-anchor: none;
+  scroll-padding: 16px 0 calc(16px + var(--bar-height, 0px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body,
 h1,
 h2,
@@ -65,7 +77,7 @@ button {
 .page {
   max-width: 1184px;
   margin: 0 auto;
-  padding: 0 16px 64px;
+  padding: 0 16px calc(64px + var(--bar-height, 0px));
   overflow-wrap: anywhere;
 }
 
@@ -91,6 +103,30 @@ h2 {
 .message {
   padding: 48px 0;
   font-size: 1.125rem;
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* What just changed, for two seconds */
+.outlined {
+  outline: 3px solid var(--reading);
+  outline-offset: 2px;
 }
 
 /* Top line */
@@ -165,14 +201,16 @@ summary::-webkit-details-marker {
 
 .key-number .label,
 .source > summary,
-.year h3 {
+.year h3,
+.finding > summary h4 {
   text-decoration: underline transparent;
   text-underline-offset: 4px;
 }
 
 .key-number > summary .label::after,
 .source > summary::after,
-.year > summary::after {
+.year > summary::after,
+.finding > summary::after {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -185,7 +223,8 @@ summary::-webkit-details-marker {
 
 .key-number[open] > summary .label::after,
 .source[open] > summary::after,
-.year[open] > summary::after {
+.year[open] > summary::after,
+.finding[open] > summary::after {
   margin-bottom: -1px;
   transform: rotate(225deg);
 }
@@ -207,7 +246,8 @@ summary::-webkit-details-marker {
 @media (hover: hover) {
   .key-number > summary:hover .label,
   .source > summary:hover,
-  .year > summary:hover h3 {
+  .year > summary:hover h3,
+  .finding > summary:hover h4 {
     text-decoration-color: currentcolor;
   }
 }
@@ -479,8 +519,223 @@ summary::-webkit-details-marker {
   padding-bottom: 16px;
 }
 
-.unplaced .sentences {
-  margin-top: 12px;
+section > .sentences,
+.section-head + .sentences {
+  margin-top: 16px;
+}
+
+.numbered {
+  counter-reset: question;
+}
+
+.numbered > li {
+  position: relative;
+  padding-left: 32px;
+  counter-increment: question;
+}
+
+.numbered > li::before {
+  position: absolute;
+  left: 0;
+  color: var(--quiet);
+  content: counter(question) '.';
+}
+
+.copy {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.as-filed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  color: var(--reading);
+}
+
+/* What we found */
+
+.counts {
+  display: grid;
+  gap: 0 24px;
+  max-width: 680px;
+  margin-top: 16px;
+}
+
+.counts li {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.count {
+  font-weight: 500;
+}
+
+.group-head {
+  min-height: 44px;
+  margin-top: 32px;
+}
+
+.group-head h3 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.findings {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.finding h4 {
+  font-size: 1rem;
+}
+
+article.finding {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+article.finding h4 {
+  margin-bottom: 12px;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.findings:has(> details) {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+details.finding {
+  border-bottom: 1px solid var(--line);
+}
+
+.finding > summary {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 4px 12px 0;
+}
+
+.finding > summary::after {
+  flex: none;
+}
+
+details.finding .finding-body {
+  padding-bottom: 8px;
+}
+
+.finding-body {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.finding-body > dl {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+}
+
+.finding-body > dl dt {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.finding-body > .source {
+  width: 100%;
+}
+
+.switch {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 680px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switch legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.switch label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--empty);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.switch label:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.switch label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.switch input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  outline: none;
+  accent-color: var(--accent);
+}
+
+@media (hover: hover) {
+  .switch label:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* Says what a switch changed */
+
+.change-bar {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--card);
+  border-top: 2px solid var(--accent);
+}
+
+.change-bar-content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+
+.change-bar .actions {
+  flex-wrap: wrap;
 }
 
 .chart-note p {
@@ -489,8 +744,21 @@ summary::-webkit-details-marker {
 
 /* Breakpoints are in em, so larger browser text also gets the roomier layout. */
 @media (min-width: 40em) {
-  .page {
+  .page,
+  .change-bar-content {
     padding-inline: 32px;
+  }
+
+  .key-numbers > .link {
+    grid-column: 1 / -1;
+  }
+
+  .switch {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  article.finding {
+    padding: 24px;
   }
 
   .key-numbers {
@@ -541,6 +809,15 @@ summary::-webkit-details-marker {
 
   .page > section {
     margin-top: 64px;
+  }
+
+  .counts {
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
+
+  .change-bar p {
+    flex: 1;
   }
 
   .page > .opening {
@@ -704,6 +981,8 @@ summary::-webkit-details-marker {
   }
 
   .actions,
+  .change-bar,
+  .link,
   .chart-section:first-of-type .hint {
     display: none;
   }

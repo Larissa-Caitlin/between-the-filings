@@ -381,6 +381,8 @@ export interface FindingStory {
   did: StoryText
   /** The text for both positions. Null when there is no switch. */
   switchText: { on: StoryText; off: StoryText } | null
+  /** Every record behind what we found and what we did. */
+  sources: FilingRef[]
 }
 
 export interface Question extends StoryText {
@@ -440,9 +442,25 @@ export interface SwitchLabel {
   off: string
 }
 
+export type ChangePlace = 'revenue-chart' | 'profit-chart' | 'year' | 'unplaced'
+
 /** What a flipped switch changed on the page. */
 export interface ChangeMessage {
   text: string
   /** The year to look at. Null when no year changed. */
   year: string | null
+  /** Where the change can be seen, best place first. Empty when nothing moved. */
+  places: ChangePlace[]
+  /** Names the button that goes to the first place. */
+  goTo: string | null
+}
+
+/** The findings, counted and put in the order the page shows them. */
+export interface FindingsOverview {
+  /** "We found 12 things in these records". */
+  title: string
+  /** For the link at the top of the page. Null when nothing was found. */
+  link: string | null
+  /** Only groups that have findings. */
+  groups: { group: FindingGroup; title: string; count: number; findings: FindingStory[] }[]
 }

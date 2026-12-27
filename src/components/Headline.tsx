@@ -7,9 +7,11 @@ interface Props {
   file: LoadedFile
   story: Story
   sources: SourceReader
+  /** The text of the link to the findings. Null when there are none. */
+  findingsLink: string | null
 }
 
-export function Headline({ file, story, sources }: Props) {
+export function Headline({ file, story, sources, findingsLink }: Props) {
   return (
     <>
       <header className="top">
@@ -24,9 +26,14 @@ export function Headline({ file, story, sources }: Props) {
           <SourceDetails refs={story.headline.sources} sources={sources} />
         </div>
         <div className="key-numbers">
-          {story.keyNumbers.map((number) => (
-            <KeyNumber key={number.label} number={number} sources={sources} />
+          {story.keyNumbers.map((number, index) => (
+            <KeyNumber key={index} number={number} sources={sources} />
           ))}
+          {findingsLink !== null && (
+            <a className="link" href="#findings">
+              {findingsLink}
+            </a>
+          )}
         </div>
       </section>
     </>

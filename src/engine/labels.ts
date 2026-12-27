@@ -1,8 +1,20 @@
 // Fixed text for the page, names for the switches, and what a flipped switch changed.
-import { formatDate, formatMoney } from '../format'
+import { formatCount, formatDate, formatMoney } from '../format'
 import { UNIT_NAMES } from './narrate'
 import { readUnit } from './normalise'
-import type { ChangeMessage, DecidedData, Figure, Finding, LoadedFile, SwitchLabel, YearEntry } from './types'
+import type {
+  ChangeMessage,
+  ChangePlace,
+  DecidedData,
+  Figure,
+  Finding,
+  FindingGroup,
+  FindingsOverview,
+  LoadedFile,
+  Story,
+  SwitchLabel,
+  YearEntry,
+} from './types'
 
 export const pageText = {
   loading: 'Reading the filings',
@@ -17,7 +29,47 @@ export const pageText = {
   openAll: 'Open all',
   closeAll: 'Close all',
   revenue: 'Revenue',
+  found: 'What we found',
+  did: 'What we did',
+  reset: 'Reset to our reading',
+  resetDone: 'Everything is back to our reading.',
+  resetUndone: 'Your choices are back.',
+  toSwitches: 'Go to the choices',
+  undo: 'Undo',
+  close: 'Close',
+  backToSwitch: 'Back to the switch',
+  changeBar: 'What changed',
+  cantTell: "What these filings can't tell you",
+  questions: 'Questions to ask the company',
+  copyQuestions: 'Copy questions',
+  copied: 'Questions copied.',
+  copyFailed: "We couldn't copy the questions. Select them and copy them yourself.",
 } as const
+
+const GROUP_TITLES: [FindingGroup, string][] = [
+  ['our-reading', 'Where we made a judgement'],
+  ['cant-fix', "What we couldn't fix"],
+  ['fixed', 'What we fixed'],
+  ['worth-knowing', 'Good to know'],
+]
+
+/** Counts the findings and puts them in groups. */
+export function groupFindings({ findings }: Story): FindingsOverview {
+  const things = `${formatCount(findings.length)} ${findings.length === 1 ? 'thing' : 'things'}`
+  return {
+    title: findings.length === 0 ? 'We found nothing to point out in these records' : `We found ${things} in these records`,
+    link: findings.length === 0 ? null : `See the ${things} we found in these records`,
+    groups: GROUP_TITLES.flatMap(([group, title]) => {
+      const own = findings.filter((finding) => finding.group === group)
+      return own.length > 0 ? [{ group, title, count: own.length, findings: own }] : []
+    }),
+  }
+}
+
+/** The questions as plain text, one on each line, for pasting into an email. */
+export function questionsAsText({ questions }: Story): string {
+  return questions.map((question, index) => `${index + 1}. ${question.text}`).join('\n')
+}
 
 /** Names both choices of a switch, so nobody has to guess what "off" means. */
 export function labelSwitch(finding: Finding): SwitchLabel | null {
@@ -80,18 +132,29 @@ export function describeChange(
     const [was, now] = [yearIn(before), yearIn(after)]
     if (was === now) return null
     const place = (year: string | null) => (year === null ? 'in no year' : `in ${year}`)
-    return { text: `The loan repayment is now ${place(now)}. It was ${place(was)}.`, year: now ?? was }
+    // A year outside the accounts has no row, so its events are listed with the unplaced ones.
+    const hasRow = now !== null && after.years.some((entry) => entry.year === now)
+    return {
+      text: `The loan repayment is now ${place(now)}. It was ${place(was)}.`,
+      year: now ?? was,
+      places: [hasRow ? 'year' : 'unplaced'],
+      goTo: hasRow ? `See ${now}` : `See "${pageText.unplaced}"`,
+    }
   }
 
   const year = finding.financialYears[0] ?? ''
   const entryIn = (data: DecidedData) => data.years.find((entry) => entry.year === year)
   const [was, now] = [entryIn(before), entryIn(after)]
   if (!was || !now) return null
-  const changes = [
-    compare(`${year} revenue`, was.revenue, now.revenue, formatMoney),
-    compare('Profit', was.profit, now.profit, (rupees) => (rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees))),
-  ].filter((text) => text !== null)
-  return changes.length > 0 ? { text: changes.join(' '), year } : { text: `The ${year} figures shown stay the same.`, year: null }
+  const revenue = compare(`${year} revenue`, was.revenue, now.revenue, formatMoney)
+  const profit = compare(revenue === null ? `${year} profit` : 'Profit', was.profit, now.profit, (rupees) =>
+    rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees),
+  )
+  const places: ChangePlace[] = []
+  if (revenue !== null) places.push('revenue-chart')
+  if (profit !== null) places.push('profit-chart')
+  if (places.length === 0) return { text: `The ${year} figures shown stay the same.`, year: null, places, goTo: null }
+  return { text: [revenue, profit].filter((text) => text !== null).join(' '), year, places, goTo: 'See the chart' }
 }
 
 function compare(
@@ -101,6 +164,9 @@ function compare(
   format: (rupees: number) => string,
 ): string | null {
   if (was?.rupees === now?.rupees) return null
-  const show = (figure: Figure | null) => (figure ? format(figure.rupees) : 'not given')
+  // A corrected or doubtful figure says so wherever it appears.
+  const mark = ({ marks }: Figure) =>
+    marks.includes('our-reading') ? ' (our reading)' : marks.includes('looks-wrong') ? ' (looks wrong)' : ''
+  const show = (figure: Figure | null) => (figure ? `${format(figure.rupees)}${mark(figure)}` : 'not given')
   return `${name} is now ${show(now)}. It was ${show(was)}.`
 }

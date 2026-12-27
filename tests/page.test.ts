@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import sampleText from '../public/samples/filings.json?raw'
 import {
-  applySwitches, buildCharts, createSourceReader, describeChange, labelSwitch, loadFile, shownAsFiled, tellStory,
+  applySwitches, buildCharts, createSourceReader, describeChange, groupFindings, labelSwitch, loadFile, questionsAsText,
+  shownAsFiled, tellStory,
 } from '../src/engine'
 import type { Chart, LoadedFile, SwitchChoices } from '../src/engine'
 
@@ -175,14 +176,98 @@ describe('switch wording', () => {
       return [describeChange(sample, on, off, id), describeChange(sample, off, on, id)]
     }
     expect(change(UNIT)).toEqual([
-      { text: '2023-24 revenue is now ₹8.91 lakh. It was ₹8.91 crore. Profit is now ₹77,000. It was ₹77 lakh.', year: '2023-24' },
-      { text: '2023-24 revenue is now ₹8.91 crore. It was ₹8.91 lakh. Profit is now ₹77 lakh. It was ₹77,000.', year: '2023-24' },
+      {
+        text: '2023-24 revenue is now ₹8.91 lakh (looks wrong). It was ₹8.91 crore (our reading). Profit is now ₹77,000 (looks wrong). It was ₹77 lakh (our reading).',
+        year: '2023-24', places: ['revenue-chart', 'profit-chart'], goTo: 'See the chart',
+      },
+      {
+        text: '2023-24 revenue is now ₹8.91 crore (our reading). It was ₹8.91 lakh (looks wrong). Profit is now ₹77 lakh (our reading). It was ₹77,000 (looks wrong).',
+        year: '2023-24', places: ['revenue-chart', 'profit-chart'], goTo: 'See the chart',
+      },
     ])
     expect(change(LOAN)).toEqual([
-      { text: 'The loan repayment is now in 2019-20. It was in no year.', year: '2019-20' },
-      { text: 'The loan repayment is now in no year. It was in 2019-20.', year: '2019-20' },
+      { text: 'The loan repayment is now in 2019-20. It was in no year.', year: '2019-20', places: ['year'], goTo: 'See 2019-20' },
+      { text: 'The loan repayment is now in no year. It was in 2019-20.', year: '2019-20', places: ['unplaced'], goTo: 'See "Not placed in a year"' },
     ])
     expect(change(REVISED)[0]?.text).toContain('2021-22 revenue is now ₹4.03 crore. It was ₹4.13 crore.')
     expect(describeChange(sample, applySwitches(sample), applySwitches(sample), 'nope')).toBeNull()
+  })
+})
+
+describe('findings, limits and questions on the page', () => {
+  const storyFor = (file: LoadedFile, choices: SwitchChoices = {}) => tellStory(file, applySwitches(file, choices))
+
+  it('counts and orders the findings', () => {
+    const { title, link, groups } = groupFindings(storyFor(sample))
+    expect(title).toBe('We found 12 things in these records')
+    expect(link).toBe('See the 12 things we found in these records')
+    expect(groups.map((g) => [g.title, g.count])).toEqual([
+      ['Where we made a judgement', 3], ["What we couldn't fix", 2], ['What we fixed', 3], ['Good to know', 4],
+    ])
+  })
+  it('uses the right words for one finding and for none', () => {
+    const annualReturn = { id: 'R', form: 'Annual return', filed: '2011-11-20', financial_year: '2010-11', shareholders: 2 }
+    const none = load(JSON.stringify({ filings: [accounts(2010, 10), annualReturn] }))
+    expect(groupFindings(storyFor(none))).toEqual({ title: 'We found nothing to point out in these records', link: null, groups: [] })
+    const one = load(JSON.stringify({ filings: [accounts(2010, 10), annualReturn, { id: 'X', form: 'Mystery', filed: '2011-11-21' }] }))
+    expect(groupFindings(storyFor(one))).toMatchObject({ title: 'We found 1 thing in these records', link: 'See the 1 thing we found in these records' })
+  })
+  it('gives the questions as numbered plain text', () => {
+    const lines = questionsAsText(storyFor(sample)).split('\n')
+    expect(lines).toHaveLength(6)
+    expect(lines[0]).toBe('1. Were accounts filed for 2020-21? If so, can you share a copy?')
+  })
+  it('points to the unplaced list when the repayment falls outside the accounts years', () => {
+    const loan = (id: string, form: string, filed: string): Rec => ({ id, form, filed, lender: 'B', amount_inr: 500000 })
+    const file = load(JSON.stringify({ filings: [loan('P', 'Loan repaid', '2008-05-01'), loan('R', 'Loan registered', '2010-05-01'), accounts(2010, 10)] }))
+    const on = applySwitches(file)
+    const id = on.switches[0]!.id
+    const off = applySwitches(file, { [id]: false })
+    expect(describeChange(file, on, off, id)).toMatchObject({ year: '2008-09', places: ['unplaced'] })
+    expect(tellStory(file, off).unplacedEvents.map((e) => e.sources[0]?.id)).toEqual(['P'])
+  })
+
+  const ids = [UNIT, REVISED, LOAN]
+  const combinations = Array.from({ length: 8 }, (_, bits) => ids.map((_, i) => (bits & (1 << i)) === 0))
+  it.each(combinations)('all parts of the page agree: unit %s, version %s, loan %s', (unit, revised, loan) => {
+    const choices: Record<string, boolean> = { [UNIT]: unit, [REVISED]: revised, [LOAN]: loan }
+    const data = applySwitches(sample, choices)
+    const story = tellStory(sample, data)
+    const { revenue, profit } = buildCharts(data)
+    const text = (y: string) => story.years.find((entry) => entry.year === y)!
+    const did = (id: string) => story.findings.find((f) => f.findingId === id)!.did.text
+
+    expect(data.switches.map((s) => s.on)).toEqual([unit, revised, loan])
+    // Unit: headline, both charts, note, year, finding and question.
+    expect(story.headline.text).toContain(unit ? 'we corrected the unit on another' : 'the 2023-24 figures look wrong')
+    expect([bar(revenue, '2023-24').tone, bar(profit, '2023-24').tone]).toEqual(Array(2).fill(unit ? 'our-reading' : 'looks-wrong'))
+    expect(story.chartNote?.text).toContain(unit ? 'our correction' : 'look wrong')
+    expect(text('2023-24').title).toBe(unit ? 'Revenue rose 39.7% (our reading)' : 'Figures that look wrong')
+    expect(text('2023-24').sentences[0]?.text).toContain(unit ? '₹8.91 crore' : '₹8.91 lakh')
+    expect(did(UNIT)).toContain(unit ? '₹8.91 crore, which fits' : 'as filed')
+    expect(story.questions.find((q) => q.findingId === UNIT)?.text).toContain(unit ? 'We read the 2023-24 figures in crore' : 'were filed in lakh')
+    // Version.
+    expect(bar(revenue, '2021-22').valueText).toBe(revised ? '₹4.13 crore' : '₹4.03 crore')
+    expect(text('2022-23').title).toBe(revised ? 'Revenue rose 54.5%' : 'Revenue rose 58.4%')
+    expect(story.findings.every((f) => f.sources.length > 0)).toBe(true)
+    expect(did(REVISED)).toContain(revised ? 'latest version' : 'first version')
+    // Loan.
+    expect(text('2019-20').events.map((e) => e.text)).toEqual(loan ? ['Loan of ₹1.2 crore registered'] : ['Loan of ₹1.2 crore repaid', 'Loan of ₹1.2 crore registered'])
+    expect(story.unplacedEvents).toHaveLength(loan ? 1 : 0)
+    // These never depend on a switch.
+    expect(story.keyNumbers.map((k) => k.text)).toEqual(['₹11.25 crore', '₹1.02 crore', '2'])
+    expect(groupFindings(story).title).toContain('12 things')
+    expect(shownAsFiled(data) === null).toBe(unit && revised && loan)
+
+    // Every flip from here says what changed and where, and flipping back gives the same page.
+    for (const id of ids) {
+      const flipped = { ...choices, [id]: !choices[id] }
+      const after = applySwitches(sample, flipped)
+      const change = describeChange(sample, data, after, id)
+      expect(change?.places.length).toBeGreaterThan(0)
+      expect(change?.goTo).not.toBeNull()
+      expect(change?.text).not.toMatch(/undefined|null|NaN/)
+      expect(applySwitches(sample, { ...flipped, [id]: choices[id]! })).toEqual(data)
+    }
   })
 })

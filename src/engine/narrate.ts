@@ -507,13 +507,15 @@ function writeUnplaced({ filing, reason }: UnplacedEvent, context: Context): Sto
 function writeFinding(finding: Finding, context: Context): FindingStory {
   const { title, found, did, off } = findingText(finding, context)
   const offered = context.data.switches.find((s) => s.id === finding.id)
+  const shownDid = offered && !offered.on && off ? off : did
   return {
     findingId: finding.id,
     group: finding.group,
     title,
     found,
-    did: offered && !offered.on && off ? off : did,
+    did: shownDid,
     switchText: offered && off ? { on: did, off } : null,
+    sources: join([found, shownDid]).sources,
   }
 }
 

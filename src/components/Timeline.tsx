@@ -1,16 +1,21 @@
-import { useRef } from 'react'
+import { Fragment, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { pageText } from '../engine'
-import type { Chart, ChartBar, SourceReader, Story, StoryText } from '../engine'
-import { SourceDetails } from './Sources'
+import type { Chart, ChartBar, SourceReader, Story } from '../engine'
+import { Sentences } from './Sentences'
 import { Words } from './Words'
 
 interface Props {
   story: Story
   charts: { revenue: Chart; profit: Chart }
   sources: SourceReader
+  /** A year, or 'unplaced', to outline for a moment, because it just changed. */
+  outlined: string | null
+  /** The change bar, when it belongs next to this year, or to the unplaced list. */
+  barFor: (place: string) => ReactNode
 }
 
-export function Timeline({ story, charts, sources }: Props) {
+export function Timeline({ story, charts, sources, outlined, barFor }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const setAll = (open: boolean) => {
     for (const year of list.current?.querySelectorAll<HTMLDetailsElement>('details.year') ?? []) year.open = open
@@ -32,33 +37,39 @@ export function Timeline({ story, charts, sources }: Props) {
           </div>
           <div className="years" ref={list}>
             {story.years.map((year, index) => (
-              <details key={year.year} className="year">
-                <summary>
-                  <span className="year-name">{year.year}</span>
-                  <h3>
-                    <Words text={year.title} />
-                  </h3>
-                  <YearFigures revenue={charts.revenue.bars[index]} profit={charts.profit.bars[index]} />
-                  {year.events.length > 0 && (
-                    <span className="year-events">
-                      {year.events.map((event, place) => (
-                        <span key={place}>
-                          <Words text={event.text} />
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </summary>
-                <Sentences texts={year.sentences} sources={sources} />
-              </details>
+              <Fragment key={year.year}>
+                <details id={`year-${year.year}`} className={outlined === year.year ? 'year outlined' : 'year'}>
+                  <summary>
+                    <span className="year-name">{year.year}</span>
+                    <h3>
+                      <Words text={year.title} />
+                    </h3>
+                    <YearFigures revenue={charts.revenue.bars[index]} profit={charts.profit.bars[index]} />
+                    {year.events.length > 0 && (
+                      <span className="year-events">
+                        {year.events.map((event, place) => (
+                          <span key={place}>
+                            <Words text={event.text} />
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </summary>
+                  <Sentences texts={year.sentences} sources={sources} />
+                </details>
+                {barFor(year.year)}
+              </Fragment>
             ))}
           </div>
         </section>
       )}
       {story.unplacedEvents.length > 0 && (
-        <section className="unplaced" aria-labelledby="unplaced-title">
-          <h2 id="unplaced-title">{pageText.unplaced}</h2>
+        <section className={outlined === 'unplaced' ? 'unplaced outlined' : 'unplaced'} aria-labelledby="unplaced">
+          <h2 id="unplaced" tabIndex={-1}>
+            {pageText.unplaced}
+          </h2>
           <Sentences texts={story.unplacedEvents} sources={sources} />
+          {barFor('unplaced')}
         </section>
       )}
     </>
@@ -81,20 +92,5 @@ function YearFigures({ revenue, profit }: { revenue: ChartBar | undefined; profi
       {hasProfit && <span className={profit.below ? 'loss-text' : undefined}>{profit.valueText}</span>}
       {main?.notes[0] && <span className={`mark ${main.tone}`}>{main.notes[0]}</span>}
     </span>
-  )
-}
-
-function Sentences({ texts, sources }: { texts: readonly StoryText[]; sources: SourceReader }) {
-  return (
-    <ul className="sentences">
-      {texts.map((sentence, index) => (
-        <li key={index}>
-          <p>
-            <Words text={sentence.text} />
-          </p>
-          <SourceDetails refs={sentence.sources} sources={sources} />
-        </li>
-      ))}
-    </ul>
   )
 }

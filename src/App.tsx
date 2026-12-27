@@ -1,12 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { ChangeBar } from './components/ChangeBar'
 import { Chart } from './components/Chart'
+import { Findings } from './components/Findings'
+import type { Choice } from './components/Findings'
 import { Headline } from './components/Headline'
 import { Message } from './components/Message'
+import { Questions } from './components/Questions'
 import { SourceDetails } from './components/Sources'
 import { Timeline } from './components/Timeline'
 import { Words } from './components/Words'
-import { applySwitches, buildCharts, createSourceReader, loadFile, pageText, tellStory } from './engine'
-import type { LoadedFile } from './engine'
+import {
+  applySwitches,
+  buildCharts,
+  createSourceReader,
+  describeChange,
+  groupFindings,
+  labelSwitch,
+  loadFile,
+  pageText,
+  shownAsFiled,
+  tellStory,
+} from './engine'
+import type { ChangeMessage, LoadedFile, SwitchChoices } from './engine'
 
 type State = { status: 'loading' } | { status: 'failed'; message: string } | { status: 'ready'; file: LoadedFile }
 
@@ -41,19 +57,139 @@ export function App() {
   )
 }
 
+/** The last change, and what the bar at the bottom needs to show, undo and find it. */
+interface Change extends ChangeMessage {
+  /** Null when every switch was reset at once. */
+  switchId: string | null
+  before: SwitchChoices
+  /** True once the reader has gone to the change. */
+  atChange: boolean
+}
+
 function Story({ file }: { file: LoadedFile }) {
-  const { story, charts, sources } = useMemo(() => {
-    const data = applySwitches(file)
-    return { story: tellStory(file, data), charts: buildCharts(data), sources: createSourceReader(file, data) }
-  }, [file])
+  const [choices, setChoices] = useState<SwitchChoices>({})
+  const [change, setChange] = useState<Change | null>(null)
+  const [outlined, setOutlined] = useState<ChangeMessage | null>(null)
+  const holdStill = useHoldStill(choices)
+
+  const { data, story, charts, sources, overview, switches } = useMemo(() => {
+    const data = applySwitches(file, choices)
+    const story = tellStory(file, data)
+    const switches = new Map<string, Choice>()
+    for (const { id, on } of data.switches) {
+      const finding = file.findings.find((f) => f.id === id)
+      const label = finding && labelSwitch(finding)
+      if (label) switches.set(id, { ...label, isOn: on })
+    }
+    return { data, story, switches, charts: buildCharts(data), sources: createSourceReader(file, data), overview: groupFindings(story) }
+  }, [file, choices])
+
+  useEffect(() => {
+    if (!outlined) return
+    const timer = setTimeout(() => setOutlined(null), 2000)
+    return () => clearTimeout(timer)
+  }, [outlined])
+
+  const apply = (next: SwitchChoices, switchId: string | null, resetText: string, mayStay: boolean) => {
+    holdStill()
+    const message: ChangeMessage | null =
+      switchId === null
+        ? { text: resetText, year: null, places: [], goTo: null }
+        : describeChange(file, data, applySwitches(file, next), switchId)
+    // Stay at the change only if the new one can be seen in the same place.
+    const atChange = mayStay && change?.atChange === true && message !== null && message.places[0] === change.places[0]
+    const nextChange = message && { ...message, switchId, before: choices, atChange }
+    flushSync(() => {
+      setChoices(next)
+      setChange(nextChange)
+      setOutlined(atChange ? message : null)
+    })
+  }
+
+  const choose = (id: string, on: boolean) => apply({ ...choices, [id]: on }, id, '', false)
+  const undo = () => {
+    if (!change) return
+    apply(change.before, change.switchId, isChanged(change.before) ? pageText.resetUndone : pageText.resetDone, true)
+    // The bar may have moved to another part of the page.
+    document.getElementById('undo')?.focus({ preventScroll: true })
+  }
+  const reset = () => {
+    apply({}, null, pageText.resetDone, false)
+    // The reset button is gone now, so keep the keyboard where it was.
+    document.getElementById('switches')?.focus({ preventScroll: true })
+  }
+
+  const go = () => {
+    if (!change) return
+    flushSync(() => {
+      setChange({ ...change, atChange: true })
+      setOutlined(change)
+    })
+    const target = findChange(change)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center' })
+  }
+  const back = () => {
+    if (!change) return
+    flushSync(() => setChange({ ...change, atChange: false }))
+    const target = findSwitch(change)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center' })
+  }
+  const close = () => {
+    if (!change) return
+    flushSync(() => setChange(null))
+    const target = change.atChange ? findChange(change) : findSwitch(change)
+    target?.focus({ preventScroll: true })
+  }
+
+  /** The bar looks the same everywhere, but sits next to what the reader is using, so Tab reaches it next. */
+  const bar = change && (
+    <ChangeBar text={change.text} goTo={change.goTo} atChange={change.atChange} onGo={go} onBack={back} onUndo={undo} onClose={close} />
+  )
+  const place = change?.atChange ? change.places[0] : undefined
+  const outlinedIn = (where: ChangeMessage['places'][number]) => (outlined?.places.includes(where) ? outlined.year : null)
+  const asFiled = shownAsFiled(data)
 
   return (
     <>
-      <Headline file={file} story={story} sources={sources} />
+      {/* Always in the page, so screen readers announce what appears in it. */}
+      <p className="announcement" role="status">
+        {change?.text}
+      </p>
+      <Headline file={file} story={story} sources={sources} findingsLink={overview.link} />
       {story.years.length > 0 && (
         <>
-          <Chart name="revenue" title={pageText.revenueChart} hint={pageText.chartHint} chart={charts.revenue} sources={sources} />
-          <Chart name="profit" title={pageText.profitChart} hint={pageText.profitScale} chart={charts.profit} sources={sources} />
+          <Chart
+            name="revenue"
+            title={pageText.revenueChart}
+            hint={pageText.chartHint}
+            chart={charts.revenue}
+            sources={sources}
+            outlined={outlinedIn('revenue-chart')}
+            notice={
+              asFiled !== null && (
+                <p className="as-filed">
+                  {asFiled}{' '}
+                  <a className="link" href="#switches">
+                    {pageText.toSwitches}
+                  </a>
+                </p>
+              )
+            }
+          >
+            {place === 'revenue-chart' && bar}
+          </Chart>
+          <Chart
+            name="profit"
+            title={pageText.profitChart}
+            hint={pageText.profitScale}
+            chart={charts.profit}
+            sources={sources}
+            outlined={outlinedIn('profit-chart')}
+          >
+            {place === 'profit-chart' && bar}
+          </Chart>
         </>
       )}
       {story.chartNote && (
@@ -64,9 +200,77 @@ function Story({ file }: { file: LoadedFile }) {
           <SourceDetails refs={story.chartNote.sources} sources={sources} />
         </div>
       )}
-      <Timeline story={story} charts={charts} sources={sources} />
+      <Timeline
+        story={story}
+        charts={charts}
+        sources={sources}
+        outlined={outlined?.places.includes('unplaced') ? 'unplaced' : outlinedIn('year')}
+        barFor={(where) => (place === 'unplaced' ? where === 'unplaced' : place === 'year' && where === change?.year) && bar}
+      />
+      <Findings
+        overview={overview}
+        choices={switches}
+        sources={sources}
+        onChoose={choose}
+        onReset={data.switches.some((s) => !s.on) ? reset : null}
+        barFor={(id) => change?.atChange === false && change.switchId === id && bar}
+      />
+      <Questions story={story} sources={sources} />
     </>
   )
+}
+
+function isChanged(choices: SwitchChoices): boolean {
+  return Object.values(choices).includes(false)
+}
+
+/** The thing that changed, ready for focus. A closed year is opened first. */
+function findChange({ places, year }: ChangeMessage): HTMLElement | null {
+  switch (places[0]) {
+    case 'revenue-chart':
+    case 'profit-chart': {
+      const item = document.getElementById(`${places[0] === 'revenue-chart' ? 'revenue' : 'profit'}-bar-${year}`)
+      return item?.querySelector('button') ?? item
+    }
+    case 'year': {
+      const details = document.getElementById(`year-${year}`)
+      if (details instanceof HTMLDetailsElement) details.open = true
+      return details?.querySelector('summary') ?? null
+    }
+    case 'unplaced':
+      return document.getElementById('unplaced')
+    default:
+      return null
+  }
+}
+
+function findSwitch({ switchId }: Change): HTMLElement | null {
+  if (switchId === null) return document.getElementById('switches')
+  return document.querySelector<HTMLElement>(`input[name="${CSS.escape(`switch-${switchId}`)}"]:checked`)
+}
+
+/**
+ * Flipping a switch changes text above it, which would push the page up or down.
+ * Call the returned function first. It notes what the reader is looking at, and puts it back in the same place.
+ */
+function useHoldStill(choices: SwitchChoices): () => void {
+  const held = useRef<{ element: Element; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const { current } = held
+    held.current = null
+    if (!current?.element.isConnected) return
+    window.scrollBy({ top: current.element.getBoundingClientRect().top - current.top, behavior: 'instant' })
+  }, [choices])
+  return () => {
+    const isVisible = (element: Element) => {
+      const { top, height } = element.getBoundingClientRect()
+      return height > 0 && top >= 0 && top < window.innerHeight
+    }
+    const inUse = document.activeElement?.closest('fieldset')
+    const element =
+      inUse && isVisible(inUse) ? inUse : [...document.querySelectorAll('main h1, main h2, main h3, main h4, main li, main summary')].find(isVisible)
+    held.current = element ? { element, top: element.getBoundingClientRect().top } : null
+  }
 }
 
 /** Opens every details element for printing, then puts the page back as it was. */
