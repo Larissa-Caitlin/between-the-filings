@@ -67,7 +67,7 @@ describe('records', () => {
   it('skips a bad record, keeps the rest and says where it was', () => {
     const { filings, skipped } = parsed(file(good, { ...good, id: 'A2', form: undefined }, { ...good, id: 'A3' }))
     expect(filings.map((f) => [f.id, f.position])).toEqual([['A1', 1], ['A3', 3]])
-    expect(skipped).toEqual([{ position: 2, id: 'A2', reason: 'The form type is missing.' }])
+    expect(skipped).toEqual([{ position: 2, id: 'A2', form: null, financialYear: null, reason: 'The form type is missing.' }])
   })
 
   it.each([
@@ -77,7 +77,6 @@ describe('records', () => {
     ['a blank ID', { ...good, id: ' ' }, null, /ID is missing/],
     ['a number as ID', { ...good, id: 7 }, '7', /ID isn't text/],
     ['no form', { ...good, form: null }, 'A1', /form type is missing/],
-    ['a number as date', { ...good, filed: 2020 }, 'A1', /filed date isn't text/],
     ['text as revenue', { ...good, revenue: '12' }, 'A1', /revenue isn't a usable number/],
     ['a number as unit', { ...good, unit: 5 }, 'A1', /unit isn't text/],
     ['directors that are not names', { ...good, directors: [1] }, 'A1', /list of names/],
@@ -94,10 +93,33 @@ describe('records', () => {
     ['null', null, null],
     ['blank', ' ', ' '],
     ['impossible', '31/02/2020', '31/02/2020'],
+    ['a number', 2020, '2020'],
+    ['true', true, 'true'],
+    ['a list holding a real date', ['2020-01-01'], '["2020-01-01"]'],
   ])('keeps a record whose filed date is %s', (_name, filed, kept) => {
     const { filings, skipped } = parsed(file({ ...good, filed }))
     expect(skipped).toEqual([])
     expect(filings[0]).toMatchObject({ id: 'A1', filed: kept, revenue: 1, profit: 1 })
+  })
+
+  it('does not throw on a deeply nested date', () => {
+    const deep = '['.repeat(100_000) + ']'.repeat(100_000)
+    const { filings } = parsed(file({ ...good, filed: 'X' }).replace('"X"', deep))
+    expect(filings[0]).toMatchObject({ id: 'A1', revenue: 1 })
+  })
+
+  it('saves the form and year of a skipped record when they can be read', () => {
+    const { skipped } = parsed(file(
+      good,
+      { ...good, financial_year: '2018-19', revenue: 'x' },
+      { ...good, form: 5, financial_year: 2018, revenue: 'x' },
+      null,
+    ))
+    expect(skipped.map((s) => [s.position, s.form, s.financialYear])).toEqual([
+      [2, 'Accounts', '2018-19'],
+      [3, null, null],
+      [4, null, null],
+    ])
   })
 
   it('skips a number too big to read', () => {

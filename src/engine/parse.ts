@@ -47,7 +47,13 @@ export function parseFilings(text: string): ParseResult {
     const position = index + 1
     const result = readRecord(record, position)
     if (typeof result === 'string') {
-      skipped.push({ position, id: readId(record), reason: result })
+      skipped.push({
+        position,
+        id: readId(record),
+        form: readText(record, 'form'),
+        financialYear: readText(record, 'financial_year'),
+        reason: result,
+      })
     } else {
       filings.push(result)
     }
@@ -81,8 +87,6 @@ function readRecord(record: unknown, position: number): RawFiling | string {
   if (!isText(id)) return "The filing ID isn't text."
   if (isBlank(form)) return 'The form type is missing.'
   if (!isText(form)) return "The form type isn't text."
-  // A missing date is fine here. normalise.ts reports it and keeps the record.
-  if (!isBlank(filed) && !isText(filed)) return "The filed date isn't text."
 
   // A missing or null field is fine. A field of the wrong type is not.
   const problems: string[] = []
@@ -113,7 +117,8 @@ function readRecord(record: unknown, position: number): RawFiling | string {
     id,
     form,
     kind: FORM_KINDS.get(form.trim().toLowerCase()) ?? 'unknown',
-    filed: text('filed', 'filed date'),
+    // A bad date never drops a record. normalise.ts reports it.
+    filed: dateText(filed),
     financialYear: text('financial_year', 'financial year'),
     unit: text('unit', 'unit'),
     revenue: number('revenue', 'revenue'),
@@ -129,6 +134,24 @@ function readRecord(record: unknown, position: number): RawFiling | string {
     note: text('note', 'note'),
   }
   return problems.length > 0 ? problems.join(' ') : filing
+}
+
+/** The filed date as text. A value that isn't text is kept as its JSON, which is never a valid date. */
+function dateText(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === 'string') return value
+  try {
+    return JSON.stringify(value)
+  } catch {
+    // Very deep nesting can't be turned back into text.
+    return '(not text)'
+  }
+}
+
+function readText(record: unknown, key: string): string | null {
+  if (!isObject(record)) return null
+  const value = record[key]
+  return isText(value) ? value : null
 }
 
 /** The ID to show for a skipped record, if it has one. */

@@ -20,7 +20,7 @@ export interface RawFiling {
   form: string
   /** 'unknown' when we don't recognise the form name. */
   kind: FormKind
-  /** Null when the file gives no date. */
+  /** Null when the file gives no date. A value that isn't text is kept as its JSON. */
   filed: string | null
   financialYear: string | null
   unit: string | null
@@ -41,6 +41,10 @@ export interface RawFiling {
 export interface SkippedRecord {
   position: number
   id: string | null
+  /** The form name as filed, if it can be read. */
+  form: string | null
+  /** The financial year as filed, if it can be read. */
+  financialYear: string | null
   reason: string
 }
 

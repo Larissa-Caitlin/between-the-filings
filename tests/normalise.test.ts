@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseFilings } from '../src/engine/parse'
 import { normaliseFilings, readDate, readFinancialYear } from '../src/engine/normalise'
 import type { RawFiling } from '../src/engine/types'
 
@@ -147,6 +148,15 @@ describe('order', () => {
     const before = structuredClone(input)
     expect(normaliseFilings(input).filings.map((f) => f.position)).toEqual([4, 2, 3, 1])
     expect(input).toEqual(before)
+  })
+  it('keeps a record whose filed date is not text, with an unknown date', () => {
+    const parsed = parseFilings(JSON.stringify({ filings: [
+      { id: 'A1', form: 'Accounts', filed: 2020, financial_year: '2018-19', unit: 'lakhs', revenue: 5, profit: 1 },
+      { id: 'A2', form: 'Accounts', filed: ['2020-01-01'], financial_year: '2019-20', unit: 'lakhs', revenue: 6, profit: 1 },
+    ] }))
+    const { filings, issues } = normaliseFilings(parsed.ok ? parsed.filings : [])
+    expect(filings.map((f) => [f.filed.iso, f.revenue?.rupees])).toEqual([[null, 500000], [null, 600000]])
+    expect(issues.map((issue) => issue.code)).toEqual(['invalid-date', 'invalid-date'])
   })
   it('puts undated records last, in their original order', () => {
     const input = [
