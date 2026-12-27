@@ -169,6 +169,27 @@ describe('suspicious units', () => {
     expect(finding?.facts.before.year).toBe('2010-11')
     expect(finding?.facts.after.year).toBe('2015-16')
   })
+  it('does not flag a normal year between two years with the wrong unit', () => {
+    const findings = suspicious(...company(500, 5, 550, 5, 600))
+    expect(findings.map((f) => [f.financialYears[0], f.facts.suggestedUnit])).toEqual([['2011-12', 'crores'], ['2013-14', 'crores']])
+  })
+  it('compares with the corrected value of an earlier year, and the later year as filed', () => {
+    const records = company(500, 5, 60000, 600)
+    const findings = suspicious(...records)
+    expect(findings.map((f) => f.financialYears[0])).toEqual(['2011-12', '2012-13'])
+    expect(findings[0]?.facts.after.rupees).toBe(6000000000)
+    expect(findings[1]?.facts.before).toEqual({ position: 3, id: 'AC2011', year: '2011-12', rupees: 50000000 })
+  })
+  it('does not compare with an earlier year that could not be corrected', () => {
+    const findings = suspicious(...company(1000, 1, 1100, 1, 1200))
+    expect(findings.map((f) => [f.financialYears[0], f.group, f.facts.before.year])).toEqual([
+      ['2011-12', 'cant-fix', '2010-11'], ['2013-14', 'cant-fix', '2012-13'],
+    ])
+    const found = suspicious(...company(1000, 100000, 11, 1200))
+    expect(found.find((f) => f.id.endsWith('2011-12'))?.group).toBe('cant-fix')
+    const second = found.find((f) => f.id.endsWith('2012-13'))
+    expect(second).toMatchObject({ group: 'our-reading', facts: { before: { year: '2010-11' }, suggestedUnit: 'crores' } })
+  })
   it('uses the latest version of a year, not an undated one', () => {
     const fixed = accounts(2011, 510, { id: 'R', filed: '2012-12-15' })
     const undated = accounts(2011, 5, { id: 'U', filed: 'soon' })

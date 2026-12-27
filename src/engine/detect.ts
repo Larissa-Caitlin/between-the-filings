@@ -158,15 +158,22 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
   }
 
   const findings: Finding[] = []
+  // The nearest earlier year we can trust, in the unit we read it in.
+  let before: YearRevenue | undefined
   years.forEach(({ revenue, point }, index) => {
-    const before = years[index - 1]?.point
     const after = years[index + 1]?.point
-    if (!before || !after) return
+    if (!before || !after) {
+      before = point
+      return
+    }
     const smaller = Math.min(before.rupees, after.rupees)
     const larger = Math.max(before.rupees, after.rupees)
     const tooLow = point.rupees * SUSPICIOUS_TIMES < smaller
     const tooHigh = point.rupees > larger * SUSPICIOUS_TIMES
-    if (!tooLow && !tooHigh) return
+    if (!tooLow && !tooHigh) {
+      before = point
+      return
+    }
 
     const filedUnit = revenue.filedUnit === null ? null : readUnit(revenue.filedUnit)
     const fitting = UNITS.filter((unit) => unit !== filedUnit)
@@ -189,6 +196,8 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
         suggestedRupees: suggestion?.rupees ?? null,
       },
     })
+    // A year that looks wrong and has no correction is never compared with.
+    if (suggestion) before = { ...point, rupees: suggestion.rupees }
   })
   return findings
 }
