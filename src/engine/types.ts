@@ -140,3 +140,99 @@ export interface NormaliseResult {
   filings: Filing[]
   issues: NormaliseIssue[]
 }
+
+export type Unit = 'rupees' | 'lakhs' | 'crores'
+
+export type FindingGroup = 'fixed' | 'our-reading' | 'cant-fix' | 'worth-knowing'
+
+/** Points to one record. The position tells apart records that share an ID. */
+export interface FilingRef {
+  position: number
+  id: string | null
+}
+
+export interface DatedRef extends FilingRef {
+  /** YYYY-MM-DD, or null when the date is unknown. */
+  date: string | null
+}
+
+export interface YearRevenue extends FilingRef {
+  year: string
+  rupees: number
+}
+
+/** Which figures an Accounts record doesn't give. */
+export type MissingFigures = 'no-figures' | 'missing-revenue' | 'missing-profit'
+
+export interface MissingFacts {
+  firstYear: string
+  lastYear: string
+  /** Filings of this type whose financial year can't be read. One may belong to a missing year. */
+  yearUnknown: FilingRef[]
+}
+
+/** The facts each type of finding carries. Dates are YYYY-MM-DD and money is whole rupees. */
+export interface FindingFacts {
+  'mixed-units': { units: { unit: Unit; filings: FilingRef[] }[] }
+  'date-format': { dates: { position: number; id: string; filedText: string; iso: string }[] }
+  duplicate: { copies: number; dates: { position: number; filedText: string | null; iso: string | null }[] }
+  'revised-accounts': {
+    versions: (DatedRef & { revenue: Money | null; profit: Money | null; note: string | null })[]
+  }
+  'suspicious-unit': {
+    filedValue: number
+    filedUnit: string | null
+    rupees: number
+    before: YearRevenue
+    after: YearRevenue
+    /** Null when no other unit fits, or more than one does. */
+    suggestedUnit: Unit | null
+    suggestedRupees: number | null
+  }
+  'loan-order': {
+    lender: string
+    rupees: number
+    repaid: DatedRef
+    registered: DatedRef
+    /** The records next to the repayment in the original file. */
+    listedBefore: DatedRef | null
+    listedAfter: DatedRef | null
+  }
+  'missing-accounts': MissingFacts
+  'missing-returns': MissingFacts
+  'return-not-due': { years: { year: string; dueDate: string }[]; latestFiled: string }
+  unreadable: {
+    skipped: boolean
+    form: string | null
+    filedText: string | null
+    /** Messages come from parse.ts or normalise.ts. Figures missing from accounts have none. */
+    problems: { code: IssueCode | 'skipped' | MissingFigures; message: string | null }[]
+  }
+  'unknown-form': { forms: { form: string; filings: FilingRef[] }[] }
+  'conflicting-id': { versions: (DatedRef & { form: string })[] }
+  'out-of-order': { records: (DatedRef & { listedAfter: DatedRef })[] }
+  late: {
+    form: 'accounts' | 'annual-return'
+    filed: string
+    usualDate: string
+    days: number
+    /** Set when the law gave every company more time for that year's AGM. */
+    agmExtendedByMonths: number | null
+  }
+  'short-first-year': { incorporated: string; yearStart: string; yearEnd: string; days: number }
+}
+
+export type FindingType = keyof FindingFacts
+
+interface FindingOf<T extends FindingType> {
+  /** The same file always gives the same IDs. */
+  id: string
+  type: T
+  group: FindingGroup
+  filings: FilingRef[]
+  financialYears: string[]
+  facts: FindingFacts[T]
+}
+
+/** Checking `type` also tells TypeScript which facts are there. */
+export type Finding = { [T in FindingType]: FindingOf<T> }[FindingType]

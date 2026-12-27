@@ -23,6 +23,10 @@ const FORM_KINDS = new Map<string, FormKind>([
   ['director left', 'director-left'],
 ])
 
+export function readFormKind(form: string): FormKind {
+  return FORM_KINDS.get(form.trim().toLowerCase()) ?? 'unknown'
+}
+
 export function parseFilings(text: string): ParseResult {
   if (typeof text !== 'string') return fail('invalid-json')
   if (isTooLarge(text)) return fail('too-large')
@@ -116,7 +120,7 @@ function readRecord(record: unknown, position: number): RawFiling | string {
     position,
     id,
     form,
-    kind: FORM_KINDS.get(form.trim().toLowerCase()) ?? 'unknown',
+    kind: readFormKind(form),
     // A bad date never drops a record. normalise.ts reports it.
     filed: dateText(filed),
     financialYear: text('financial_year', 'financial year'),

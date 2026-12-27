@@ -10,17 +10,24 @@ import type {
   NormaliseIssue,
   NormaliseResult,
   RawFiling,
+  Unit,
 } from './types'
 
-const RUPEES_PER_UNIT = new Map<string, number>([
-  ['rupee', 1],
-  ['rupees', 1],
-  ['lakh', 1_00_000],
-  ['lakhs', 1_00_000],
-  ['lac', 1_00_000],
-  ['lacs', 1_00_000],
-  ['crore', 1_00_00_000],
-  ['crores', 1_00_00_000],
+export const RUPEES_PER_UNIT: Record<Unit, number> = {
+  rupees: 1,
+  lakhs: 1_00_000,
+  crores: 1_00_00_000,
+}
+
+const UNIT_SPELLINGS = new Map<string, Unit>([
+  ['rupee', 'rupees'],
+  ['rupees', 'rupees'],
+  ['lakh', 'lakhs'],
+  ['lakhs', 'lakhs'],
+  ['lac', 'lakhs'],
+  ['lacs', 'lakhs'],
+  ['crore', 'crores'],
+  ['crores', 'crores'],
 ])
 
 export function normaliseFilings(records: readonly RawFiling[]): NormaliseResult {
@@ -70,6 +77,11 @@ export function readDate(text: string): string | null {
   return `${year}-${month}-${day}`
 }
 
+/** Returns null for a unit we don't know. */
+export function readUnit(text: string): Unit | null {
+  return UNIT_SPELLINGS.get(text.trim().toLowerCase()) ?? null
+}
+
 /** Returns 2018 for 2018-19, or null if the text isn't a real financial year. */
 export function readFinancialYear(text: string): number | null {
   const match = /^(\d{4})-(\d{2})$/.exec(text.trim())
@@ -109,8 +121,10 @@ function convertAccounts(record: RawFiling, report: Report): { revenue: Money | 
     if (unit === null || unit.trim() === '') {
       report('missing-unit', "No unit was given, so we can't tell what the figures are worth.")
     } else {
-      perUnit = RUPEES_PER_UNIT.get(unit.trim().toLowerCase()) ?? null
-      if (perUnit === null) {
+      const known = readUnit(unit)
+      if (known !== null) {
+        perUnit = RUPEES_PER_UNIT[known]
+      } else {
         report('unknown-unit', `We don't know the unit ${quote(unit)}, so we can't tell what the figures are worth.`)
       }
     }
@@ -141,7 +155,7 @@ function convertMoney(
   return { field, filedValue, filedUnit, rupees }
 }
 
-function toWholeRupees(value: number, rupeesPerUnit: number): number {
+export function toWholeRupees(value: number, rupeesPerUnit: number): number {
   // Computers store decimals slightly off. 15 digits drops that error first,
   // so a true half rupee rounds away from zero, the same for profit and loss.
   const size = Number((Math.abs(value) * rupeesPerUnit).toPrecision(15))
