@@ -177,19 +177,19 @@ describe('switch wording', () => {
     }
     expect(change(UNIT)).toEqual([
       {
-        text: '2023-24 revenue is now ₹8.91 lakh (looks wrong). It was ₹8.91 crore (our reading). Profit is now ₹77,000 (looks wrong). It was ₹77 lakh (our reading).',
+        text: '2023-24 revenue is now ₹8.91 lakh (looks wrong). Profit changed too.',
         year: '2023-24', places: ['revenue-chart', 'profit-chart'], goTo: 'See the chart',
       },
       {
-        text: '2023-24 revenue is now ₹8.91 crore (our reading). It was ₹8.91 lakh (looks wrong). Profit is now ₹77 lakh (our reading). It was ₹77,000 (looks wrong).',
+        text: '2023-24 revenue is now ₹8.91 crore (our reading). Profit changed too.',
         year: '2023-24', places: ['revenue-chart', 'profit-chart'], goTo: 'See the chart',
       },
     ])
     expect(change(LOAN)).toEqual([
-      { text: 'The loan repayment is now in 2019-20. It was in no year.', year: '2019-20', places: ['year'], goTo: 'See 2019-20' },
-      { text: 'The loan repayment is now in no year. It was in 2019-20.', year: '2019-20', places: ['unplaced'], goTo: 'See "Not placed in a year"' },
+      { text: 'The loan repayment is now in 2019-20.', year: '2019-20', places: ['year'], goTo: 'See 2019-20' },
+      { text: 'The loan repayment is now in no year.', year: '2019-20', places: ['unplaced'], goTo: 'See "Not placed in a year"' },
     ])
-    expect(change(REVISED)[0]?.text).toContain('2021-22 revenue is now ₹4.03 crore. It was ₹4.13 crore.')
+    expect(change(REVISED)[0]?.text).toContain('2021-22 revenue is now ₹4.03 crore. Profit changed too.')
     expect(describeChange(sample, applySwitches(sample), applySwitches(sample), 'nope')).toBeNull()
   })
 })
@@ -211,6 +211,13 @@ describe('findings, limits and questions on the page', () => {
     expect(groupFindings(storyFor(none))).toEqual({ title: 'We found nothing to point out in these records', link: null, groups: [] })
     const one = load(JSON.stringify({ filings: [accounts(2010, 10), annualReturn, { id: 'X', form: 'Mystery', filed: '2011-11-21' }] }))
     expect(groupFindings(storyFor(one))).toMatchObject({ title: 'We found 1 thing in these records', link: 'See the 1 thing we found in these records' })
+  })
+  it('names the profit when only the profit changed', () => {
+    const file = load(JSON.stringify({ filings: [accounts(2010, 10, 5), accounts(2010, 10, -3, { id: 'B', filed: '2011-12-01' })] }))
+    const id = 'revised-accounts:2010-11'
+    const [on, off] = [applySwitches(file), applySwitches(file, { [id]: false })]
+    expect(describeChange(file, on, off, id)).toMatchObject({ text: '2010-11 profit is now ₹5 lakh.', places: ['profit-chart'] })
+    expect(describeChange(file, off, on, id)?.text).toBe('2010-11 profit is now a loss of ₹3 lakh.')
   })
   it('gives the questions as numbered plain text', () => {
     const lines = questionsAsText(storyFor(sample)).split('\n')

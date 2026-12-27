@@ -19,6 +19,7 @@ The page also shows the problems in the data and lets readers undo our judgement
 11. Show at most three switches, and only for judgement calls. Certain fixes (duplicates, date formats, unit conversion) never get a switch.
 12. A corrected figure must always be visibly marked as corrected, wherever it appears.
 13. Use the unslop skill only for src/components and src/styles.css, and break-ui only for testing. They must never change text from narrate.ts, any figure, or src/engine. Touch targets stay at least 44px. If a skill conflicts with these rules or my prompt, my rules win. Tell me about the conflict.
+14. The page must work at every width from 320px to 2560px, on phones held upright and sideways, and with text at 200%. No sideways scrolling, nothing cut off or overlapping, and nothing that works only on hover.
 
 ## Structure
 

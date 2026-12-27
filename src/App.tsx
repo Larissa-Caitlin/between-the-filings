@@ -64,6 +64,8 @@ interface Change extends ChangeMessage {
   before: SwitchChoices
   /** True once the reader has gone to the change. */
   atChange: boolean
+  /** True when this change came from the undo button. */
+  undone: boolean
 }
 
 function Story({ file }: { file: LoadedFile }) {
@@ -90,15 +92,15 @@ function Story({ file }: { file: LoadedFile }) {
     return () => clearTimeout(timer)
   }, [outlined])
 
-  const apply = (next: SwitchChoices, switchId: string | null, resetText: string, mayStay: boolean) => {
+  const apply = (next: SwitchChoices, switchId: string | null, resetText: string, isUndo: boolean) => {
     holdStill()
     const message: ChangeMessage | null =
       switchId === null
         ? { text: resetText, year: null, places: [], goTo: null }
         : describeChange(file, data, applySwitches(file, next), switchId)
     // Stay at the change only if the new one can be seen in the same place.
-    const atChange = mayStay && change?.atChange === true && message !== null && message.places[0] === change.places[0]
-    const nextChange = message && { ...message, switchId, before: choices, atChange }
+    const atChange = isUndo && change?.atChange === true && message !== null && message.places[0] === change.places[0]
+    const nextChange = message && { ...message, switchId, before: choices, atChange, undone: isUndo && change?.undone !== true }
     flushSync(() => {
       setChoices(next)
       setChange(nextChange)
@@ -106,17 +108,22 @@ function Story({ file }: { file: LoadedFile }) {
     })
   }
 
-  const choose = (id: string, on: boolean) => apply({ ...choices, [id]: on }, id, '', false)
+  const choose = (id: string, on: boolean) => {
+    apply({ ...choices, [id]: on }, id, '', false)
+    uncoverSwitch(id)
+  }
   const undo = () => {
     if (!change) return
     apply(change.before, change.switchId, isChanged(change.before) ? pageText.resetUndone : pageText.resetDone, true)
     // The bar may have moved to another part of the page.
     document.getElementById('undo')?.focus({ preventScroll: true })
+    if (!change.atChange) uncoverSwitch(change.switchId)
   }
   const reset = () => {
     apply({}, null, pageText.resetDone, false)
     // The reset button is gone now, so keep the keyboard where it was.
     document.getElementById('switches')?.focus({ preventScroll: true })
+    uncoverSwitch(null)
   }
 
   const go = () => {
@@ -125,27 +132,23 @@ function Story({ file }: { file: LoadedFile }) {
       setChange({ ...change, atChange: true })
       setOutlined(change)
     })
-    const target = findChange(change)
-    target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'center' })
+    show(findChange(change))
   }
   const back = () => {
     if (!change) return
     flushSync(() => setChange({ ...change, atChange: false }))
-    const target = findSwitch(change)
-    target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'center' })
+    show(findSwitch(change.switchId))
   }
   const close = () => {
     if (!change) return
     flushSync(() => setChange(null))
-    const target = change.atChange ? findChange(change) : findSwitch(change)
+    const target = change.atChange ? findChange(change) : findSwitch(change.switchId)
     target?.focus({ preventScroll: true })
   }
 
   /** The bar looks the same everywhere, but sits next to what the reader is using, so Tab reaches it next. */
   const bar = change && (
-    <ChangeBar text={change.text} goTo={change.goTo} atChange={change.atChange} onGo={go} onBack={back} onUndo={undo} onClose={close} />
+    <ChangeBar text={change.text} goTo={change.goTo} atChange={change.atChange} undone={change.undone} onGo={go} onBack={back} onUndo={undo} onClose={close} />
   )
   const place = change?.atChange ? change.places[0] : undefined
   const outlinedIn = (where: ChangeMessage['places'][number]) => (outlined?.places.includes(where) ? outlined.year : null)
@@ -244,9 +247,31 @@ function findChange({ places, year }: ChangeMessage): HTMLElement | null {
   }
 }
 
-function findSwitch({ switchId }: Change): HTMLElement | null {
+function findSwitch(switchId: string | null): HTMLElement | null {
   if (switchId === null) return document.getElementById('switches')
   return document.querySelector<HTMLElement>(`input[name="${CSS.escape(`switch-${switchId}`)}"]:checked`)
+}
+
+/** The room above the change bar. */
+function fitsAboveBar(element: Element): boolean {
+  const bar = document.querySelector('.change-bar')?.getBoundingClientRect().top ?? window.innerHeight
+  return element.getBoundingClientRect().height <= bar - 32
+}
+
+/** Moves focus and the page to an element. In a year row too tall for the screen, shows the events, as they changed. */
+function show(element: HTMLElement | null) {
+  if (!element) return
+  element.focus({ preventScroll: true })
+  const view = fitsAboveBar(element) ? element : (element.querySelector('.year-events') ?? element)
+  view.scrollIntoView({ block: fitsAboveBar(view) ? 'center' : 'start' })
+}
+
+/** If the bar covers the switch in use, moves the page just enough to show it. */
+function uncoverSwitch(switchId: string | null) {
+  const input = findSwitch(switchId)
+  const both = input?.closest('fieldset')
+  const element = both && fitsAboveBar(both) ? both : (input?.closest('label') ?? input)
+  element?.scrollIntoView({ block: 'nearest' })
 }
 
 /**

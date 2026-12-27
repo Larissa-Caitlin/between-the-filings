@@ -19,21 +19,23 @@ export function Headline({ file, story, sources, findingsLink }: Props) {
         {file.note && <p className="note">{file.note}</p>}
       </header>
       <section className="opening">
-        <div className="headline">
-          <h1>
-            <Words text={story.headline.text} />
-          </h1>
-          <SourceDetails refs={story.headline.sources} sources={sources} />
-        </div>
-        <div className="key-numbers">
-          {story.keyNumbers.map((number, index) => (
-            <KeyNumber key={index} number={number} sources={sources} />
-          ))}
-          {findingsLink !== null && (
-            <a className="link" href="#findings">
-              {findingsLink}
-            </a>
-          )}
+        <div className="opening-parts">
+          <div className="headline">
+            <h1>
+              <Words text={story.headline.text} />
+            </h1>
+            <SourceDetails refs={story.headline.sources} sources={sources} />
+          </div>
+          <div className="key-numbers">
+            {story.keyNumbers.map((number, index) => (
+              <KeyNumber key={index} number={number} sources={sources} />
+            ))}
+            {findingsLink !== null && (
+              <a className="link" href="#findings">
+                {findingsLink}
+              </a>
+            )}
+          </div>
         </div>
       </section>
     </>

@@ -28,38 +28,40 @@ export function Chart({ name, title, hint, chart, sources, outlined, notice, chi
         {notice}
       </div>
       <p className="hint">{hint}</p>
-      <ol className={`chart ${name}${chart.manyYears ? ' many' : ''}${chart.zero > 0 ? ' has-losses' : ''}`} style={position}>
-        {chart.bars.map((bar) => {
-          const panelId = `${name}-${bar.year}`
-          const isOpen = openYear === bar.year
-          const place = { id: `${name}-bar-${bar.year}`, className: bar.year === outlined ? 'bar outlined' : 'bar' }
-          if (bar.sources.length === 0) {
-            return (
-              <li key={bar.year} {...place} tabIndex={-1}>
-                <BarContent bar={bar} />
-              </li>
-            )
-          }
-          return (
-            <Fragment key={bar.year}>
-              <li {...place}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                  onClick={() => setOpenYear(isOpen ? null : bar.year)}
-                >
+      <div className="chart-room">
+        <ol className={`chart ${name}${chart.manyYears ? ' many' : ''}${chart.zero > 0 ? ' has-losses' : ''}`} style={position}>
+          {chart.bars.map((bar) => {
+            const panelId = `${name}-${bar.year}`
+            const isOpen = openYear === bar.year
+            const place = { id: `${name}-bar-${bar.year}`, className: bar.year === outlined ? 'bar outlined' : 'bar' }
+            if (bar.sources.length === 0) {
+              return (
+                <li key={bar.year} {...place} tabIndex={-1}>
                   <BarContent bar={bar} />
-                </button>
-              </li>
-              {/* Always in the page, so it can be found and printed. */}
-              <li id={panelId} className="bar-panel" hidden={!isOpen}>
-                <SourcePanel refs={bar.sources} sources={sources} />
-              </li>
-            </Fragment>
-          )
-        })}
-      </ol>
+                </li>
+              )
+            }
+            return (
+              <Fragment key={bar.year}>
+                <li {...place}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenYear(isOpen ? null : bar.year)}
+                  >
+                    <BarContent bar={bar} />
+                  </button>
+                </li>
+                {/* Always in the page, so it can be found and printed. */}
+                <li id={panelId} className="bar-panel" hidden={!isOpen}>
+                  <SourcePanel refs={bar.sources} sources={sources} />
+                </li>
+              </Fragment>
+            )
+          })}
+        </ol>
+      </div>
       {children}
     </section>
   )

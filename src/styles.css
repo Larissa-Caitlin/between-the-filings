@@ -77,7 +77,8 @@ button {
 .page {
   max-width: 1184px;
   margin: 0 auto;
-  padding: 0 16px calc(64px + var(--bar-height, 0px));
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(64px + max(var(--bar-height, 0px), env(safe-area-inset-bottom)))
+    max(16px, env(safe-area-inset-left));
   overflow-wrap: anywhere;
 }
 
@@ -96,8 +97,10 @@ h2 {
   line-height: 1.4;
 }
 
+/* Kept on one line, unless the line is shorter than it. */
 .together {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .message {
@@ -153,9 +156,12 @@ h2 {
 /* Headline and key numbers */
 
 .page > .opening {
+  margin-top: 24px;
+}
+
+.opening-parts {
   display: grid;
   gap: 16px;
-  margin-top: 24px;
 }
 
 h1 {
@@ -442,6 +448,7 @@ summary::-webkit-details-marker {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -542,7 +549,6 @@ section > .sentences,
 }
 
 .copy {
-  flex-wrap: wrap;
   align-items: center;
 }
 
@@ -558,8 +564,8 @@ section > .sentences,
 
 .counts {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: 0 24px;
-  max-width: 680px;
   margin-top: 16px;
 }
 
@@ -658,6 +664,8 @@ details.finding .finding-body {
 
 .switch {
   display: grid;
+  /* Side by side when both choices fit, one above the other when they don't. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 8px;
   width: 100%;
   min-width: 0;
@@ -718,6 +726,7 @@ details.finding .finding-body {
   bottom: 0;
   left: 0;
   max-height: 60vh;
+  max-height: 60dvh;
   overflow: auto;
   background: var(--card);
   border-top: 2px solid var(--accent);
@@ -731,36 +740,74 @@ details.finding .finding-body {
   justify-content: space-between;
   max-width: 1184px;
   margin: 0 auto;
-  padding: 12px 16px;
+  /* Clear of the notch and the iPhone home bar. */
+  padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
-.change-bar .actions {
-  flex-wrap: wrap;
+.change-bar p {
+  flex: 1 1 18rem;
 }
+
+.change-bar button {
+  padding: 2px 12px;
+}
+
+/* Keeps all three buttons on one line on the smallest phones. */
+@media (max-width: 22em) {
+  .change-bar button {
+    padding: 2px 8px;
+  }
+}
+
+
 
 .chart-note p {
   max-width: 680px;
 }
 
-/* Breakpoints are in em, so larger browser text also gets the roomier layout. */
+/*
+ * Layouts depend on the room each part has, measured in text size (rem).
+ * So large text gets the phone layout, however it was made larger.
+ */
+.opening,
+.chart-room,
+.year {
+  container-type: inline-size;
+}
+
 @media (min-width: 40em) {
   .page,
   .change-bar-content {
-    padding-inline: 32px;
-  }
-
-  .key-numbers > .link {
-    grid-column: 1 / -1;
-  }
-
-  .switch {
-    grid-template-columns: 1fr 1fr;
+    padding-right: max(32px, env(safe-area-inset-right));
+    padding-left: max(32px, env(safe-area-inset-left));
   }
 
   article.finding {
     padding: 24px;
   }
+}
 
+@media (min-width: 64em) {
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.3333;
+  }
+
+  .page > section {
+    margin-top: 64px;
+  }
+
+  .page > .opening + .chart-section {
+    margin-top: 24px;
+  }
+
+  .page > .chart-section + .chart-section {
+    margin-top: 48px;
+  }
+}
+
+/* The top of the page */
+@container (min-width: 36rem) {
   .key-numbers {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -779,59 +826,20 @@ details.finding .finding-body {
     justify-content: start;
   }
 
-  .year > summary,
-  .year > .sentences {
-    padding-left: 6.5rem;
-  }
-
-  .year-name {
-    position: absolute;
-    top: 18px;
-    left: 0;
-  }
-
-  .year-figures {
-    display: grid;
-    grid-template-columns: 11rem 10rem 1fr;
+  .key-numbers > .link {
+    grid-column: 1 / -1;
   }
 }
 
-@media (min-width: 64em) {
+@container (min-width: 58rem) {
   h1 {
     font-size: 2rem;
     line-height: 1.25;
   }
 
-  h2 {
-    font-size: 1.5rem;
-    line-height: 1.3333;
-  }
-
-  .page > section {
-    margin-top: 64px;
-  }
-
-  .counts {
-    grid-template-columns: 1fr 1fr;
-    max-width: none;
-  }
-
-  .change-bar p {
-    flex: 1;
-  }
-
-  .page > .opening {
-    grid-template-columns: 1fr 384px;
+  .opening-parts {
+    grid-template-columns: 1fr 24rem;
     gap: 64px;
-    margin-top: 24px;
-  }
-
-  .page > .opening + .chart-section {
-    margin-top: 24px;
-  }
-
-  .page > .chart-section + .chart-section {
-    margin-top: 48px;
   }
 
   .key-numbers {
@@ -853,7 +861,28 @@ details.finding .finding-body {
   .key-number .value {
     font-size: 1.75rem;
   }
+}
 
+/* Year rows */
+@container (min-width: 40rem) {
+  .year > summary,
+  .year > .sentences {
+    padding-left: 6.5rem;
+  }
+
+  .year-name {
+    position: absolute;
+    top: 18px;
+    left: 0;
+  }
+
+  .year-figures {
+    display: grid;
+    grid-template-columns: 11rem 10rem 1fr;
+  }
+}
+
+@container (min-width: 58rem) {
   /* Events take the space to the right of the title and figures. */
   .year > summary {
     grid-template-columns: 30rem 1fr;
@@ -870,7 +899,9 @@ details.finding .finding-body {
     grid-column: 2;
     align-content: start;
   }
+}
 
+@container (min-width: 58rem) {
   /* Charts: years side by side. Heights are in px, so a bar's place is its share of --height. */
   .chart:not(.many) {
     --height: 200;
@@ -896,7 +927,6 @@ details.finding .finding-body {
   }
 
   .chart:not(.many) .bar-panel {
-    grid-row: 2;
     grid-column: 1 / -1;
   }
 
@@ -950,12 +980,6 @@ details.finding .finding-body {
     margin-bottom: calc(var(--foot) + var(--to) * var(--height) / 100 * 1px + 4px);
     padding: 0 4px;
     text-align: center;
-  }
-
-  /* Move an amount to its own line first, and split it only if the column is narrower than it. */
-  .chart:not(.many) .bar-value .together {
-    display: inline-block;
-    white-space: normal;
   }
 
   .chart:not(.many) .below .bar-value {

@@ -13,7 +13,6 @@ import type {
   LoadedFile,
   Story,
   SwitchLabel,
-  YearEntry,
 } from './types'
 
 export const pageText = {
@@ -36,6 +35,7 @@ export const pageText = {
   resetUndone: 'Your choices are back.',
   toSwitches: 'Go to the choices',
   undo: 'Undo',
+  redo: 'Redo',
   close: 'Close',
   backToSwitch: 'Back to the switch',
   changeBar: 'What changed',
@@ -116,7 +116,7 @@ export function shownAsFiled({ switches }: DecidedData): string | null {
   return parts.length > 0 ? parts.join(', ') : null
 }
 
-/** Says what changed when one switch was flipped. */
+/** Says what changed when one switch was flipped. Kept short, as it sits over the page on a phone. */
 export function describeChange(
   file: LoadedFile,
   before: DecidedData,
@@ -135,7 +135,7 @@ export function describeChange(
     // A year outside the accounts has no row, so its events are listed with the unplaced ones.
     const hasRow = now !== null && after.years.some((entry) => entry.year === now)
     return {
-      text: `The loan repayment is now ${place(now)}. It was ${place(was)}.`,
+      text: `The loan repayment is now ${place(now)}.`,
       year: now ?? was,
       places: [hasRow ? 'year' : 'unplaced'],
       goTo: hasRow ? `See ${now}` : `See "${pageText.unplaced}"`,
@@ -146,27 +146,22 @@ export function describeChange(
   const entryIn = (data: DecidedData) => data.years.find((entry) => entry.year === year)
   const [was, now] = [entryIn(before), entryIn(after)]
   if (!was || !now) return null
-  const revenue = compare(`${year} revenue`, was.revenue, now.revenue, formatMoney)
-  const profit = compare(revenue === null ? `${year} profit` : 'Profit', was.profit, now.profit, (rupees) =>
-    rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees),
-  )
+  const revenue = was.revenue?.rupees !== now.revenue?.rupees
+  const profit = was.profit?.rupees !== now.profit?.rupees
   const places: ChangePlace[] = []
-  if (revenue !== null) places.push('revenue-chart')
-  if (profit !== null) places.push('profit-chart')
+  if (revenue) places.push('revenue-chart')
+  if (profit) places.push('profit-chart')
   if (places.length === 0) return { text: `The ${year} figures shown stay the same.`, year: null, places, goTo: null }
-  return { text: [revenue, profit].filter((text) => text !== null).join(' '), year, places, goTo: 'See the chart' }
+  const main = revenue
+    ? `${year} revenue is now ${show(now.revenue, formatMoney)}.${profit ? ' Profit changed too.' : ''}`
+    : `${year} profit is now ${show(now.profit, (rupees) => (rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees)))}.`
+  return { text: main, year, places, goTo: 'See the chart' }
 }
 
-function compare(
-  name: string,
-  was: YearEntry['revenue'],
-  now: Figure | null,
-  format: (rupees: number) => string,
-): string | null {
-  if (was?.rupees === now?.rupees) return null
-  // A corrected or doubtful figure says so wherever it appears.
-  const mark = ({ marks }: Figure) =>
-    marks.includes('our-reading') ? ' (our reading)' : marks.includes('looks-wrong') ? ' (looks wrong)' : ''
-  const show = (figure: Figure | null) => (figure ? `${format(figure.rupees)}${mark(figure)}` : 'not given')
-  return `${name} is now ${show(now)}. It was ${show(was)}.`
+/** A corrected or doubtful figure says so wherever it appears. */
+function show(figure: Figure | null, format: (rupees: number) => string): string {
+  if (!figure) return 'not given'
+  const { marks, rupees } = figure
+  const mark = marks.includes('our-reading') ? ' (our reading)' : marks.includes('looks-wrong') ? ' (looks wrong)' : ''
+  return `${format(rupees)}${mark}`
 }

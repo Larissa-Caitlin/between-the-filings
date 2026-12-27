@@ -8,6 +8,8 @@ interface Props {
   goTo: string | null
   /** True once the reader has gone to the change. */
   atChange: boolean
+  /** True after an undo, when the same button puts the change back. */
+  undone: boolean
   onGo: () => void
   onBack: () => void
   onUndo: () => void
@@ -15,7 +17,7 @@ interface Props {
 }
 
 /** Stays at the bottom of the screen after a switch is flipped. */
-export function ChangeBar({ text, goTo, atChange, onGo, onBack, onUndo, onClose }: Props) {
+export function ChangeBar({ text, goTo, atChange, undone, onGo, onBack, onUndo, onClose }: Props) {
   const bar = useRef<HTMLElement>(null)
 
   // The page gets this much extra room at the end, so the bar never covers the last content.
@@ -52,7 +54,7 @@ export function ChangeBar({ text, goTo, atChange, onGo, onBack, onUndo, onClose 
             )
           )}
           <button type="button" id="undo" onClick={onUndo}>
-            {pageText.undo}
+            {undone ? pageText.redo : pageText.undo}
           </button>
           <button type="button" onClick={onClose}>
             {pageText.close}
