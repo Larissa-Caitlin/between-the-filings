@@ -1,2 +1,39 @@
-// Placeholder. Display formatting for money and dates.
-export {}
+// Display formatting for money and dates. Nothing here changes stored values.
+
+const LAKH = 1_00_000
+const CRORE = 1_00_00_000
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** ₹77,000, ₹18.4 lakh, ₹11.25 crore, -₹3.1 lakh. */
+export function formatMoney(rupees: number): string {
+  const size = Math.round(Math.abs(rupees))
+  const sign = rupees < 0 && size > 0 ? '-' : ''
+  if (size < LAKH) return `${sign}₹${indianCommas(size)}`
+
+  // Work in hundredths, so rounding happens once on a whole number.
+  const lakhHundredths = Math.round(size / (LAKH / 100))
+  // Just under a crore can round up to 100 lakh. That shows as 1 crore.
+  if (lakhHundredths < 100 * 100) return `${sign}₹${twoDecimals(lakhHundredths)} lakh`
+  return `${sign}₹${twoDecimals(Math.round(size / (CRORE / 100)))} crore`
+}
+
+/** 2019-10-29 becomes 29 Oct 2019. Expects a date the engine has already checked. */
+export function formatDate(iso: string): string {
+  const [year, month, day] = iso.split('-')
+  const monthName = MONTHS[Number(month) - 1]
+  return year && monthName && day ? `${Number(day)} ${monthName} ${year}` : iso
+}
+
+function twoDecimals(hundredths: number): string {
+  const whole = indianCommas(Math.floor(hundredths / 100))
+  const decimals = String(hundredths % 100).padStart(2, '0').replace(/0+$/, '')
+  return decimals === '' ? whole : `${whole}.${decimals}`
+}
+
+/** 1234567 becomes 12,34,567. */
+function indianCommas(whole: number): string {
+  const digits = String(whole)
+  const head = digits.slice(0, -3)
+  if (head === '') return digits
+  return `${head.replace(/\B(?=(\d{2})+$)/g, ',')},${digits.slice(-3)}`
+}
