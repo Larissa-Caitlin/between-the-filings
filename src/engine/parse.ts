@@ -3,13 +3,25 @@ import type { FormKind, ParseErrorCode, ParseResult, RawFiling, SkippedRecord } 
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
 
-const ERROR_MESSAGES: Record<ParseErrorCode, string> = {
-  'too-large': 'This file is over 2 MB. Please choose a smaller file.',
-  'empty-file': 'This file is empty.',
-  'invalid-json': "This file isn't valid JSON, so we can't read it.",
-  'no-filings-list': 'This file has no list called "filings".',
-  'empty-list': 'The "filings" list is empty. There is nothing to show.',
-  'no-usable-records': "We couldn't read any of the records in this file.",
+const ERRORS: Record<ParseErrorCode, { message: string; nextStep: string }> = {
+  'too-large': { message: 'This file is over 2 MB.', nextStep: 'Choose a smaller file.' },
+  'empty-file': { message: 'This file is empty.', nextStep: 'Check that it saved properly, then choose it again.' },
+  'invalid-json': {
+    message: "This file isn't valid JSON, so we can't read it.",
+    nextStep: "Check that it's a .json file and that the end isn't cut off, then choose it again.",
+  },
+  'no-filings-list': {
+    message: 'This file has no list called "filings".',
+    nextStep: 'Choose a file with a "filings" list that has one entry for each filing.',
+  },
+  'empty-list': {
+    message: 'The "filings" list is empty. There is nothing to show.',
+    nextStep: 'Choose a file with at least one filing in it.',
+  },
+  'no-usable-records': {
+    message: "We couldn't read any of the records in this file.",
+    nextStep: 'Check that each record has at least an ID and a form type, then choose the file again.',
+  },
 }
 
 const FORM_KINDS = new Map<string, FormKind>([
@@ -74,7 +86,13 @@ export function parseFilings(text: string): ParseResult {
 }
 
 function fail(code: ParseErrorCode, skipped: SkippedRecord[] = []): ParseResult {
-  return { ok: false, code, message: ERROR_MESSAGES[code], skipped }
+  return { ok: false, code, ...ERRORS[code], skipped }
+}
+
+/** Checks the size before the file is read. Null when it's fine. */
+export function checkFileSize(bytes: number): Extract<ParseResult, { ok: false }> | null {
+  const result = bytes > MAX_FILE_BYTES ? fail('too-large') : null
+  return result && !result.ok ? result : null
 }
 
 function isTooLarge(text: string): boolean {

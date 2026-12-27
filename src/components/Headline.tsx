@@ -1,5 +1,6 @@
 import { pageText } from '../engine'
-import type { LoadedFile, SourceReader, Story } from '../engine'
+import type { LoadedFile, SkippedNotice, SourceReader, Story } from '../engine'
+import { FindingLink } from './Findings'
 import { SourceDetails, SourcePanel } from './Sources'
 import { Words } from './Words'
 
@@ -9,19 +10,29 @@ interface Props {
   sources: SourceReader
   /** The text of the link to the findings. Null when there are none. */
   findingsLink: string | null
+  /** Null when every record could be read. */
+  skipped: SkippedNotice | null
 }
 
-export function Headline({ file, story, sources, findingsLink }: Props) {
+export function Headline({ file, story, sources, findingsLink, skipped }: Props) {
   return (
     <>
       <header className="top">
         <p className="company">{file.company ?? pageText.noCompany}</p>
         {file.note && <p className="note">{file.note}</p>}
+        <a className="link" href="#another-file">
+          {pageText.anotherFile}
+        </a>
       </header>
+      {skipped && (
+        <p className="skipped">
+          {skipped.text} <FindingLink findingId={skipped.findingId}>{skipped.link}</FindingLink>
+        </p>
+      )}
       <section className="opening">
         <div className="opening-parts">
           <div className="headline">
-            <h1>
+            <h1 tabIndex={-1}>
               <Words text={story.headline.text} />
             </h1>
             <SourceDetails refs={story.headline.sources} sources={sources} />

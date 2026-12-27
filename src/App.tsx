@@ -4,8 +4,9 @@ import { ChangeBar } from './components/ChangeBar'
 import { Chart } from './components/Chart'
 import { FindingLink, Findings } from './components/Findings'
 import type { Choice } from './components/Findings'
+import { FilePicker } from './components/FilePicker'
 import { Headline } from './components/Headline'
-import { Message } from './components/Message'
+import { Message, SafetyNet } from './components/Message'
 import { Questions } from './components/Questions'
 import { SourceDetails } from './components/Sources'
 import { Timeline } from './components/Timeline'
@@ -13,48 +14,123 @@ import { Words } from './components/Words'
 import {
   applySwitches,
   buildCharts,
+  checkFileSize,
   createSourceReader,
   describeChange,
+  describeFile,
+  foldYears,
   groupFindings,
   labelSwitch,
   loadFile,
   pageText,
+  samples,
   shownAsFiled,
+  skippedNotice,
   tellStory,
 } from './engine'
-import type { ChangeMessage, LoadedFile, SwitchChoices } from './engine'
+import type { ChangeMessage, LoadedFile, LoadError, SwitchChoices } from './engine'
 
-type State = { status: 'loading' } | { status: 'failed'; message: string } | { status: 'ready'; file: LoadedFile }
+type State =
+  | { status: 'loading' }
+  | { status: 'failed'; title: string; next: string; original: boolean }
+  /** The id is new for every file, so the choices and open rows start fresh. */
+  | { status: 'ready'; file: LoadedFile; id: number }
+
+const [ORIGINAL] = samples
 
 export function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
+  const [announcement, setAnnouncement] = useState('')
+  const [pickerStatus, setPickerStatus] = useState('')
+  const latest = useRef(0)
+
+  /** Reads a file and shows it, or says what is wrong. If several are opened quickly, the last one wins. */
+  const open = async (read: () => Promise<string | LoadError>, { original = false, moveFocus = true } = {}) => {
+    const id = ++latest.current
+    setPickerStatus(pageText.loading)
+    setAnnouncement('')
+    let next: State
+    try {
+      const text = await read()
+      const file = typeof text === 'string' ? loadFile(text) : text
+      next = file.ok
+        ? { status: 'ready', file, id }
+        : { status: 'failed', title: file.message, next: file.nextStep, original }
+    } catch {
+      next = original
+        ? { status: 'failed', title: pageText.loadFailed, next: pageText.loadFailedNext, original }
+        : { status: 'failed', title: pageText.openFailed, next: pageText.openFailedNext, original }
+    }
+    if (id !== latest.current) return
+    flushSync(() => {
+      setState(next)
+      setPickerStatus('')
+      setAnnouncement(next.status === 'ready' && moveFocus ? describeFile(next.file) : '')
+    })
+    if (!moveFocus) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    document.querySelector('h1')?.focus({ preventScroll: true })
+  }
+
+  const openSample = (name: string, moveFocus = true) => open(() => fetchSample(name), { original: name === ORIGINAL.file, moveFocus })
+  const openFile = (file: File) => open(async () => checkFileSize(file.size) ?? file.text())
+  const openOriginal = () => openSample(ORIGINAL.file)
 
   useEffect(() => {
-    const request = new AbortController()
-    fetch(`${import.meta.env.BASE_URL}samples/filings.json`, { signal: request.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status))
-        return response.text()
-      })
-      .then((text) => {
-        const file = loadFile(text)
-        setState(file.ok ? { status: 'ready', file } : { status: 'failed', message: file.message })
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setState({ status: 'failed', message: pageText.loadFailed })
-      })
-    return () => request.abort()
+    void openSample(ORIGINAL.file, false)
+    // Only once, when the page opens.
   }, [])
 
   useOpenEverythingToPrint()
 
   return (
     <main className="page">
-      {state.status === 'loading' && <Message text={pageText.loading} />}
-      {state.status === 'failed' && <Message text={state.message} failed />}
-      {state.status === 'ready' && <Story file={state.file} />}
+      <p className="announcement" role="status">
+        {announcement}
+      </p>
+      {state.status === 'loading' && (
+        <p className="loading" role="status">
+          {pageText.loading}
+        </p>
+      )}
+      {state.status === 'failed' && (
+        <Message
+          title={state.title}
+          next={state.next}
+          actionLabel={state.original ? pageText.tryAgain : pageText.backToOriginal}
+          onAction={openOriginal}
+        />
+      )}
+      {state.status === 'ready' && (
+        <SafetyNet
+          key={state.id}
+          fallback={
+            <Message
+              title={pageText.showFailed}
+              next={pageText.showFailedNext}
+              actionLabel={pageText.backToOriginal}
+              onAction={openOriginal}
+            />
+          }
+        >
+          <Story file={state.file} />
+        </SafetyNet>
+      )}
+      <FilePicker
+        status={pickerStatus}
+        onFile={openFile}
+        onSample={(name) => openSample(name)}
+        onManyFiles={() => setPickerStatus(pageText.manyFiles)}
+      />
     </main>
   )
+}
+
+/** Samples come from this site. A reader's own file is never sent anywhere. */
+async function fetchSample(name: string): Promise<string> {
+  const response = await fetch(`${import.meta.env.BASE_URL}samples/${name}`)
+  if (!response.ok) throw new Error(String(response.status))
+  return response.text()
 }
 
 /** The last change, and what the bar at the bottom needs to show, undo and find it. */
@@ -72,6 +148,7 @@ function Story({ file }: { file: LoadedFile }) {
   const [choices, setChoices] = useState<SwitchChoices>({})
   const [change, setChange] = useState<Change | null>(null)
   const [outlined, setOutlined] = useState<ChangeMessage | null>(null)
+  const [showsAllYears, setShowsAllYears] = useState(false)
   const holdStill = useHoldStill(choices)
 
   const { data, story, charts, sources, overview, switches } = useMemo(() => {
@@ -132,7 +209,14 @@ function Story({ file }: { file: LoadedFile }) {
       setChange({ ...change, atChange: true })
       setOutlined(change)
     })
-    show(findChange(change))
+    const target = findChange(change)
+    if (target?.closest('[hidden]')) flushSync(() => setShowsAllYears(true))
+    show(target)
+  }
+  const showAllYears = () => {
+    flushSync(() => setShowsAllYears(true))
+    // The button is gone now, so focus moves to the first year it added.
+    document.querySelector<HTMLElement>('.earlier-years summary')?.focus()
   }
   const back = () => {
     if (!change) return
@@ -153,6 +237,14 @@ function Story({ file }: { file: LoadedFile }) {
   const place = change?.atChange ? change.places[0] : undefined
   const outlinedIn = (where: ChangeMessage['places'][number]) => (outlined?.places.includes(where) ? outlined.year : null)
   const asFiled = shownAsFiled(data)
+  const asFiledNotice = asFiled !== null && (
+    <p className="as-filed">
+      {asFiled}{' '}
+      <a className="link" href="#switches">
+        {pageText.toSwitches}
+      </a>
+    </p>
+  )
 
   return (
     <>
@@ -160,40 +252,32 @@ function Story({ file }: { file: LoadedFile }) {
       <p className="announcement" role="status">
         {change?.text}
       </p>
-      <Headline file={file} story={story} sources={sources} findingsLink={overview.link} />
-      {story.years.length > 0 && (
-        <>
-          <Chart
-            name="revenue"
-            title={pageText.revenueChart}
-            hint={pageText.chartHint}
-            chart={charts.revenue}
-            sources={sources}
-            outlined={outlinedIn('revenue-chart')}
-            notice={
-              asFiled !== null && (
-                <p className="as-filed">
-                  {asFiled}{' '}
-                  <a className="link" href="#switches">
-                    {pageText.toSwitches}
-                  </a>
-                </p>
-              )
-            }
-          >
-            {place === 'revenue-chart' && bar}
-          </Chart>
-          <Chart
-            name="profit"
-            title={pageText.profitChart}
-            hint={pageText.profitScale}
-            chart={charts.profit}
-            sources={sources}
-            outlined={outlinedIn('profit-chart')}
-          >
-            {place === 'profit-chart' && bar}
-          </Chart>
-        </>
+      <Headline file={file} story={story} sources={sources} findingsLink={overview.link} skipped={skippedNotice(file)} />
+      {charts.revenue.hasFigures && (
+        <Chart
+          name="revenue"
+          title={pageText.revenueChart}
+          hint={pageText.chartHint}
+          chart={charts.revenue}
+          sources={sources}
+          outlined={outlinedIn('revenue-chart')}
+          notice={asFiledNotice}
+        >
+          {place === 'revenue-chart' && bar}
+        </Chart>
+      )}
+      {charts.profit.hasFigures && (
+        <Chart
+          name="profit"
+          title={pageText.profitChart}
+          hint={pageText.profitScale}
+          chart={charts.profit}
+          sources={sources}
+          outlined={outlinedIn('profit-chart')}
+          notice={!charts.revenue.hasFigures && asFiledNotice}
+        >
+          {place === 'profit-chart' && bar}
+        </Chart>
       )}
       {story.chartNote && (
         <div className="chart-note">
@@ -210,6 +294,9 @@ function Story({ file }: { file: LoadedFile }) {
       )}
       <Timeline
         story={story}
+        years={foldYears(story)}
+        showsAll={showsAllYears}
+        onShowAll={showAllYears}
         charts={charts}
         sources={sources}
         outlined={outlined?.places.includes('unplaced') ? 'unplaced' : outlinedIn('year')}

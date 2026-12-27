@@ -46,7 +46,7 @@ function buildChart(
       sources: [{ position: figure.position, id: figure.id }],
     }
   })
-  return { bars, zero, manyYears: years.length > MOST_COLUMNS }
+  return { bars, zero, manyYears: years.length > MOST_COLUMNS, hasFigures: values.length > 0 }
 }
 
 function toneOf({ marks, rupees }: Figure): ChartBar['tone'] {

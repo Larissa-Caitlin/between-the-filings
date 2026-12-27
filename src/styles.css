@@ -103,9 +103,24 @@ h2 {
   max-width: 100%;
 }
 
-.message {
+.loading {
   padding: 48px 0;
   font-size: 1.125rem;
+}
+
+.message {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+}
+
+.message .actions {
+  margin-top: 8px;
+}
+
+/* Focused by the page, not by the reader, so it needs no ring. */
+h1:focus {
+  outline: none;
 }
 
 .announcement {
@@ -141,8 +156,25 @@ h2 {
   justify-content: space-between;
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
+  align-items: center;
   font-size: 0.875rem;
   line-height: 1.25rem;
+}
+
+.top .link {
+  margin: -12px 0;
+}
+
+.skipped {
+  padding: 8px 16px;
+  background: var(--reading-tint);
+  border: 1px solid var(--reading);
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+.skipped .link {
+  margin-left: 8px;
 }
 
 .company {
@@ -564,6 +596,48 @@ section > .sentences,
   color: var(--reading);
 }
 
+.earlier-years[hidden] {
+  display: none;
+}
+
+/* Try another file */
+
+.drop-box {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+  margin-top: 16px;
+  padding: 24px 16px;
+  background: var(--card);
+  border: 2px dashed var(--empty);
+  border-radius: 8px;
+}
+
+.drop-box.over {
+  background: var(--background);
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+.drop-box .actions {
+  align-items: center;
+}
+
+.drop-box p:empty {
+  margin-top: -12px;
+}
+
+.actions button.main {
+  color: var(--card);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.picker h3 {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+}
+
 /* What we found */
 
 .counts {
@@ -638,6 +712,10 @@ details.finding {
 
 .finding > summary::after {
   flex: none;
+}
+
+.findings > .more {
+  padding: 12px 0;
 }
 
 details.finding .finding-body {
@@ -1043,7 +1121,12 @@ details.finding .finding-body {
     display: none;
   }
 
-  .bar-panel[hidden] {
+  .picker {
+    display: none;
+  }
+
+  .bar-panel[hidden],
+  .earlier-years[hidden] {
     display: block;
   }
 

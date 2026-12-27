@@ -68,6 +68,8 @@ export type ParseResult =
       ok: false
       code: ParseErrorCode
       message: string
+      /** What the reader can do about it. */
+      nextStep: string
       skipped: SkippedRecord[]
     }
 
@@ -431,6 +433,8 @@ export interface Chart {
   zero: number
   /** True when there are too many years to stand side by side. */
   manyYears: boolean
+  /** False when there is nothing to draw. */
+  hasFigures: boolean
 }
 
 /** What one filing says, for the panel that shows where a figure came from. */
@@ -438,6 +442,22 @@ export interface FilingSource {
   position: number
   title: string
   rows: { label: string; value: string }[]
+}
+
+/** The latest years, and the earlier ones to show on request. */
+export interface YearsOverview {
+  earlier: YearStory[]
+  latest: YearStory[]
+  /** "Show all 40 years". Null when every year is shown. */
+  showAll: string | null
+}
+
+/** Says that some records were left out. */
+export interface SkippedNotice {
+  text: string
+  link: string
+  /** The first finding about one of them. */
+  findingId: string
 }
 
 export interface SwitchLabel {

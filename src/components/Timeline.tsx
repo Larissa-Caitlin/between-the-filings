@@ -1,12 +1,15 @@
 import { Fragment, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { pageText } from '../engine'
-import type { Chart, ChartBar, SourceReader, Story } from '../engine'
+import type { Chart, ChartBar, SourceReader, Story, YearsOverview, YearStory } from '../engine'
 import { Sentences } from './Sentences'
 import { Words } from './Words'
 
 interface Props {
   story: Story
+  years: YearsOverview
+  showsAll: boolean
+  onShowAll: () => void
   charts: { revenue: Chart; profit: Chart }
   sources: SourceReader
   /** A year, or 'unplaced', to outline for a moment, because it just changed. */
@@ -15,11 +18,35 @@ interface Props {
   barFor: (place: string) => ReactNode
 }
 
-export function Timeline({ story, charts, sources, outlined, barFor }: Props) {
+export function Timeline({ story, years, showsAll, onShowAll, charts, sources, outlined, barFor }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const setAll = (open: boolean) => {
     for (const year of list.current?.querySelectorAll<HTMLDetailsElement>('details.year') ?? []) year.open = open
   }
+  const row = (year: YearStory) => (
+    <Fragment key={year.year}>
+      <details id={`year-${year.year}`} className={outlined === year.year ? 'year outlined' : 'year'}>
+        <summary>
+          <span className="year-name">{year.year}</span>
+          <h3>
+            <Words text={year.title} />
+          </h3>
+          <YearFigures revenue={barOf(charts.revenue, year)} profit={barOf(charts.profit, year)} />
+          {year.events.length > 0 && (
+            <span className="year-events">
+              {year.events.map((event, place) => (
+                <span key={place}>
+                  <Words text={event.text} />
+                </span>
+              ))}
+            </span>
+          )}
+        </summary>
+        <Sentences texts={year.sentences} sources={sources} />
+      </details>
+      {barFor(year.year)}
+    </Fragment>
+  )
   return (
     <>
       {story.years.length > 0 && (
@@ -35,31 +62,21 @@ export function Timeline({ story, charts, sources, outlined, barFor }: Props) {
               </button>
             </div>
           </div>
+          {years.showAll !== null && !showsAll && (
+            <div className="actions">
+              <button type="button" onClick={onShowAll}>
+                {years.showAll}
+              </button>
+            </div>
+          )}
           <div className="years" ref={list}>
-            {story.years.map((year, index) => (
-              <Fragment key={year.year}>
-                <details id={`year-${year.year}`} className={outlined === year.year ? 'year outlined' : 'year'}>
-                  <summary>
-                    <span className="year-name">{year.year}</span>
-                    <h3>
-                      <Words text={year.title} />
-                    </h3>
-                    <YearFigures revenue={charts.revenue.bars[index]} profit={charts.profit.bars[index]} />
-                    {year.events.length > 0 && (
-                      <span className="year-events">
-                        {year.events.map((event, place) => (
-                          <span key={place}>
-                            <Words text={event.text} />
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </summary>
-                  <Sentences texts={year.sentences} sources={sources} />
-                </details>
-                {barFor(year.year)}
-              </Fragment>
-            ))}
+            {years.earlier.length > 0 && (
+              // Always in the page, so it can be found and printed.
+              <div className="earlier-years" hidden={!showsAll}>
+                {years.earlier.map(row)}
+              </div>
+            )}
+            {years.latest.map(row)}
           </div>
         </section>
       )}
@@ -74,6 +91,10 @@ export function Timeline({ story, charts, sources, outlined, barFor }: Props) {
       )}
     </>
   )
+}
+
+function barOf(chart: Chart, { year }: YearStory): ChartBar | undefined {
+  return chart.bars.find((bar) => bar.year === year)
 }
 
 /** The year's two figures, with any mark. A year with no figures says so in its title. */

@@ -11,13 +11,28 @@ import type {
   FindingGroup,
   FindingsOverview,
   LoadedFile,
+  SkippedNotice,
   Story,
   SwitchLabel,
+  YearsOverview,
 } from './types'
 
 export const pageText = {
   loading: 'Reading the filings',
-  loadFailed: "We couldn't open the filings. Check your connection, then reload the page.",
+  loadFailed: "We couldn't open the filings.",
+  loadFailedNext: 'Check your connection, then try again.',
+  openFailed: "We couldn't open that file.",
+  openFailedNext: 'It may have been moved or changed. Choose it again.',
+  showFailed: "We couldn't show this file.",
+  showFailedNext: 'Something in it went wrong on our side. Choose another file.',
+  manyFiles: 'Please drop one file at a time.',
+  tryAgain: 'Try again',
+  backToOriginal: 'Go back to the original',
+  anotherFile: 'Try another file',
+  chooseFile: 'Choose a .json file',
+  orDrop: 'or drop one here',
+  staysHere: 'Your file stays in your browser. Nothing is uploaded.',
+  samples: 'Or try a sample',
   noCompany: 'No company name in the file',
   revenueChart: 'Revenue by year',
   profitChart: 'Profit by year',
@@ -48,6 +63,48 @@ export const pageText = {
   copied: 'Questions copied.',
   copyFailed: "We couldn't copy the questions. Select them and copy them yourself.",
 } as const
+
+/** Sample files, in the public/samples folder. */
+export const samples = [
+  { name: 'Original', file: 'filings.json' },
+  { name: 'Empty', file: 'empty.json' },
+  { name: 'Broken', file: 'broken.json' },
+  { name: 'Very long', file: 'very-long.json' },
+] as const
+
+const LATEST_YEARS = 10
+/** A huge file could otherwise make a list so long that the browser stops responding. */
+const MOST_IN_A_LIST = 200
+
+/** The start of a very long list, and how many are left out. */
+export function limitList<T>(items: readonly T[]): { shown: readonly T[]; more: string | null } {
+  const left = items.length - MOST_IN_A_LIST
+  return left > 0 ? { shown: items.slice(0, MOST_IN_A_LIST), more: `and ${formatCount(left)} more, not listed here` } : { shown: items, more: null }
+}
+
+/** Keeps a long history short: the latest years first, the rest on request. */
+export function foldYears({ years }: Story): YearsOverview {
+  if (years.length <= LATEST_YEARS) return { earlier: [], latest: years, showAll: null }
+  return { earlier: years.slice(0, -LATEST_YEARS), latest: years.slice(-LATEST_YEARS), showAll: `Show all ${formatCount(years.length)} years` }
+}
+
+/** For the top of the page, when some records were left out. */
+export function skippedNotice({ findings }: LoadedFile): SkippedNotice | null {
+  const skipped = findings.filter((finding) => finding.type === 'unreadable' && finding.facts.skipped)
+  const [first] = skipped
+  if (!first) return null
+  const one = skipped.length === 1
+  return {
+    text: `We couldn't read ${formatCount(skipped.length)} ${one ? 'record' : 'records'} in this file, so ${one ? "it isn't" : "they aren't"} in the story.`,
+    link: one ? 'See which one' : 'See which ones',
+    findingId: first.id,
+  }
+}
+
+/** Tells screen readers that a new file is on the page. */
+export function describeFile({ company }: LoadedFile): string {
+  return `Now showing ${company ?? 'a file with no company name'}.`
+}
 
 const GROUP_TITLES: [FindingGroup, string][] = [
   ['our-reading', 'Where we made a judgement'],

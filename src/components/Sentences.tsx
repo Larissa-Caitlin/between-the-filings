@@ -1,3 +1,4 @@
+import { limitList } from '../engine'
 import type { SourceReader, StoryText } from '../engine'
 import { SourceDetails } from './Sources'
 import { Words } from './Words'
@@ -10,10 +11,11 @@ interface Props {
 
 /** A list of texts, each with the filings behind it. */
 export function Sentences({ texts, sources, numbered = false }: Props) {
+  const { shown, more } = limitList(texts)
   const List = numbered ? 'ol' : 'ul'
   return (
     <List className={numbered ? 'sentences numbered' : 'sentences'}>
-      {texts.map((sentence, index) => (
+      {shown.map((sentence, index) => (
         <li key={index}>
           <p>
             <Words text={sentence.text} />
@@ -21,6 +23,7 @@ export function Sentences({ texts, sources, numbered = false }: Props) {
           <SourceDetails refs={sentence.sources} sources={sources} />
         </li>
       ))}
+      {more !== null && <li>{more}</li>}
     </List>
   )
 }

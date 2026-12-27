@@ -787,7 +787,9 @@ function loanText(finding: FindingOf<'loan-order'>): FindingText {
 
 function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingText {
   const record = filings[0]
-  const name = record?.id ?? `Record ${record?.position}`
+  const place = record?.id
+    ? `${record.id} is record ${record.position} in the file.`
+    : `This is record ${record?.position} in the file.`
   const reasons = facts.problems.map(({ code, message }) =>
     code === 'missing-revenue'
       ? 'The accounts give no revenue figure.'
@@ -799,7 +801,7 @@ function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingTex
   )
   return {
     title: facts.skipped ? "A record we can't use" : 'A record with a gap',
-    found: say(`${name} is record ${record?.position} in the file. ${reasons.filter(Boolean).join(' ')}`, filings),
+    found: say(`${place} ${reasons.filter(Boolean).join(' ')}`, filings),
     did: say(
       facts.skipped ? 'We left this record out.' : 'We kept the record, and left out only the part that is missing or unclear.',
       filings,

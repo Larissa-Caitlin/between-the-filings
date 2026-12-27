@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { ReactNode } from 'react'
-import { pageText } from '../engine'
+import { limitList, pageText } from '../engine'
 import type { FindingStory, FindingsOverview, SourceReader, SwitchLabel } from '../engine'
 import { SourceDetails } from './Sources'
 import { Words } from './Words'
@@ -38,6 +38,7 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
       )}
       {overview.groups.map(({ group, title, findings }) => {
         const isJudgement = group === 'our-reading'
+        const { shown, more } = limitList(findings)
         return (
           <Fragment key={group}>
             <div className="section-head group-head">
@@ -55,7 +56,7 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
             {isJudgement && choices.size > 0 && <p>{pageText.canDisagree}</p>}
             {isJudgement && barFor(null)}
             <div className="findings">
-              {findings.map((finding) =>
+              {shown.map((finding) =>
                 isJudgement ? (
                   <article key={finding.findingId} className="finding">
                     <h4 id={`finding-${finding.findingId}`} tabIndex={-1}>
@@ -75,6 +76,7 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
                   </details>
                 ),
               )}
+              {more !== null && <p className="more">{more}</p>}
             </div>
           </Fragment>
         )

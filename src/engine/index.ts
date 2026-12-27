@@ -7,7 +7,20 @@ import { parseFilings } from './parse'
 import type { DecidedData, LoadError, LoadedFile, Story, SwitchChoices } from './types'
 
 export { buildCharts } from './chart'
-export { describeChange, groupFindings, labelSwitch, pageText, questionsAsText, shownAsFiled } from './labels'
+export {
+  describeChange,
+  describeFile,
+  foldYears,
+  groupFindings,
+  labelSwitch,
+  limitList,
+  pageText,
+  questionsAsText,
+  samples,
+  shownAsFiled,
+  skippedNotice,
+} from './labels'
+export { checkFileSize } from './parse'
 export { createSourceReader } from './sources'
 export type { SourceReader } from './sources'
 export type * from './types'
