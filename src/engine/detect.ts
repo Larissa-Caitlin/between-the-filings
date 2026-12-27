@@ -477,7 +477,7 @@ function findUnknownForms(inFileOrder: readonly Filing[]): Finding[] {
 // Grouping
 
 /** Puts records with the same ID and the same content together, in file order. */
-function groupCopies(inFileOrder: readonly Filing[]): Group[] {
+export function groupCopies(inFileOrder: readonly Filing[]): Group[] {
   const groups = new Map<string, Group>()
   for (const filing of inFileOrder) {
     const key = contentKey(filing)
@@ -507,7 +507,7 @@ function contentKey(f: Filing): string {
 }
 
 /** Filings of one kind for each year, earliest first and undated last. */
-function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number, Filing[]> {
+export function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number, Filing[]> {
   const years = new Map<number, Filing[]>()
   for (const filing of filings) {
     const year = startYear(filing)
@@ -520,7 +520,7 @@ function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number, Filin
 }
 
 /** The last dated version, or the last one listed if none has a date. */
-function latestVersion(versions: readonly Filing[]): Filing | undefined {
+export function latestVersion(versions: readonly Filing[]): Filing | undefined {
   return versions.filter((f) => f.filed.iso !== null).at(-1) ?? versions.at(-1)
 }
 
@@ -601,7 +601,7 @@ function inYearOrder<T>(years: ReadonlyMap<number, T>): [number, T][] {
 }
 
 /** 2018 becomes 2018-19. */
-function label(year: number): string {
+export function label(year: number): string {
   return `${fourDigits(year)}-${String((year + 1) % 100).padStart(2, '0')}`
 }
 

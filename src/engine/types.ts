@@ -236,3 +236,116 @@ interface FindingOf<T extends FindingType> {
 
 /** Checking `type` also tells TypeScript which facts are there. */
 export type Finding = { [T in FindingType]: FindingOf<T> }[FindingType]
+
+/** What the reader chose, by finding ID. True means our reading. Anything left out is on. */
+export type SwitchChoices = Readonly<Record<string, boolean>>
+
+export type SwitchType = 'suspicious-unit' | 'revised-accounts' | 'loan-order'
+
+export interface Switch {
+  /** The ID of the finding it belongs to. */
+  id: string
+  type: SwitchType
+  on: boolean
+  /** The largest change in revenue or profit between on and off, in rupees. */
+  largestChange: number
+}
+
+/**
+ * our-reading: we read the figure in another unit.
+ * looks-wrong: shown as filed, but the unit looks wrong.
+ * revised: from the latest version, and an earlier one exists.
+ * replaced-later: from an earlier version, and a later one exists.
+ */
+export type Mark = 'our-reading' | 'looks-wrong' | 'revised' | 'replaced-later'
+
+/** A figure to show, with what was filed next to it. */
+export interface Figure extends FilingRef {
+  rupees: number
+  /** The unit used to get the rupees. */
+  unit: Unit
+  filedValue: number
+  filedUnit: string | null
+  filed: FiledDate
+  marks: Mark[]
+}
+
+export interface AccountsVersion extends FilingRef {
+  filed: FiledDate
+  note: string | null
+  /** Null when the figure is missing or can't be converted. */
+  revenue: Figure | null
+  profit: Figure | null
+}
+
+export type NoChangeReason =
+  | 'no-figures'
+  | 'first-year'
+  | 'previous-year-missing'
+  | 'previous-year-unreadable'
+  | 'previous-year-short'
+  | 'previous-revenue-not-positive'
+
+/** Marks come from both years' revenue, so a change based on a corrected figure is marked too. */
+export type RevenueChange =
+  | { percent: number; reason: null; marks: Mark[] }
+  | { percent: null; reason: NoChangeReason; marks: [] }
+
+export interface YearEntry {
+  year: string
+  status: 'filed' | 'not-filed' | 'unreadable'
+  revenue: Figure | null
+  profit: Figure | null
+  revenueChange: RevenueChange
+  /** Null when there is no profit figure. */
+  isLoss: boolean | null
+  unusedVersions: AccountsVersion[]
+  shareholders: (FilingRef & { count: number; filed: FiledDate }) | null
+}
+
+export interface StoryEvent {
+  filing: Filing
+  /** The financial year its filed date falls in. */
+  year: string
+  /** True when that year is before the first or after the last accounts year. */
+  outsideAccountsYears: boolean
+}
+
+export interface UnplacedEvent {
+  filing: Filing
+  reason: 'undated' | 'date-unclear'
+}
+
+export interface Directors {
+  names: string[]
+  /** The filing that last changed the list. */
+  lastFiling: DatedRef | null
+  /** True when no dated incorporation names the first directors, so some may be missing. */
+  mayBeIncomplete: boolean
+  /** Director filings left out because their date is unknown. */
+  undated: FilingRef[]
+}
+
+export interface DecidedData {
+  switches: Switch[]
+  /** Findings where we applied our reading without offering a switch. */
+  noSwitch: string[]
+  years: YearEntry[]
+  events: StoryEvent[]
+  unplacedEvents: UnplacedEvent[]
+  totals: {
+    latest: { year: string; revenue: Figure | null; profit: Figure | null } | null
+    lossYears: string[]
+    directors: Directors
+  }
+}
+
+export type LoadError = Extract<ParseResult, { ok: false }>
+
+export interface LoadedFile {
+  ok: true
+  company: string | null
+  note: string | null
+  filings: Filing[]
+  findings: Finding[]
+}
