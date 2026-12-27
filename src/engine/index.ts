@@ -1,9 +1,10 @@
 // The engine's public entry point. The UI imports only from here.
 import { decide } from './decide'
 import { detectFindings } from './detect'
+import { narrate } from './narrate'
 import { normaliseFilings } from './normalise'
 import { parseFilings } from './parse'
-import type { DecidedData, LoadError, LoadedFile, SwitchChoices } from './types'
+import type { DecidedData, LoadError, LoadedFile, Story, SwitchChoices } from './types'
 
 export type * from './types'
 
@@ -19,4 +20,9 @@ export function loadFile(text: string): LoadedFile | LoadError {
 /** Applies the reader's switches. Run this each time a switch is flipped. */
 export function applySwitches(file: LoadedFile, choices: SwitchChoices = {}): DecidedData {
   return decide(file.filings, file.findings, choices)
+}
+
+/** Writes the text for the decided data. Run this after applySwitches. */
+export function tellStory(file: LoadedFile, data: DecidedData): Story {
+  return narrate(file, data)
 }

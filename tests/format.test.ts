@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatMoney } from '../src/format'
+import { formatCount, formatDate, formatMoney, formatPercent } from '../src/format'
 
 describe('money', () => {
   it.each([
@@ -10,6 +10,16 @@ describe('money', () => {
     [10000000, '₹1 crore'], [112460000, '₹11.25 crore'], [63800000, '₹6.38 crore'],
     [1234567 * 10000000, '₹12,34,567 crore'],
   ])('shows %d as %s', (rupees, text) => expect(formatMoney(rupees)).toBe(text))
+})
+
+describe('percentages and counts', () => {
+  it.each([[54.5, '+54.5%'], [-7.6, '-7.6%'], [12521.8, '+12,521.8%'], [50, '+50%'], [0, '0%'], [-0.04, '0%'], [-98.6, '-98.6%']])(
+    'shows %d as %s',
+    (percent, text) => expect(formatPercent(percent)).toBe(text),
+  )
+  it.each([[5, '5'], [15000, '15,000'], [1500000, '15,00,000']])('shows %d as %s', (count, text) => {
+    expect(formatCount(count)).toBe(text)
+  })
 })
 
 describe('dates', () => {

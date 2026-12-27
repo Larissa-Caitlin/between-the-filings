@@ -285,7 +285,7 @@ function placeEvents(
 }
 
 /** Financial years start on 1 April. */
-function financialYearOf(iso: string): number {
+export function financialYearOf(iso: string): number {
   const [year = 0, month = 1] = iso.split('-').map(Number)
   return month >= 4 ? year : year - 1
 }

@@ -17,6 +17,20 @@ export function formatMoney(rupees: number): string {
   return `${sign}₹${twoDecimals(Math.round(size / (CRORE / 100)))} crore`
 }
 
+/** Takes a percentage such as 54.5. Shows +54.5%, -7.6%, +12,521.8% or 0%. */
+export function formatPercent(percent: number): string {
+  const tenths = Math.round(Math.abs(percent) * 10)
+  if (tenths === 0) return '0%'
+  const decimal = tenths % 10 === 0 ? '' : `.${tenths % 10}`
+  return `${percent < 0 ? '-' : '+'}${indianCommas(Math.floor(tenths / 10))}${decimal}%`
+}
+
+/** 15000 becomes 15,000. */
+export function formatCount(count: number): string {
+  if (!Number.isSafeInteger(count)) return String(count)
+  return `${count < 0 ? '-' : ''}${indianCommas(Math.abs(count))}`
+}
+
 /** 2019-10-29 becomes 29 Oct 2019. Expects a date the engine has already checked. */
 export function formatDate(iso: string): string {
   const [year, month, day] = iso.split('-')

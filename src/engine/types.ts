@@ -349,3 +349,50 @@ export interface LoadedFile {
   filings: Filing[]
   findings: Finding[]
 }
+
+/** Text to show, with the records that support it. */
+export interface StoryText {
+  text: string
+  /** Empty only when no record in the file supports the text, such as "no accounts". */
+  sources: FilingRef[]
+  /** Set when the text gives a corrected, doubtful or revised figure. */
+  marks: Mark[]
+}
+
+export interface KeyNumber extends StoryText {
+  label: string
+}
+
+export interface YearStory {
+  year: string
+  title: string
+  /** One to three sentences. */
+  sentences: StoryText[]
+}
+
+export interface FindingStory {
+  findingId: string
+  group: FindingGroup
+  title: string
+  found: StoryText
+  /** What we did, with the switches as they are now. */
+  did: StoryText
+  /** The text for both positions. Null when there is no switch. */
+  switchText: { on: StoryText; off: StoryText } | null
+}
+
+export interface Question extends StoryText {
+  findingId: string
+}
+
+export interface Story {
+  headline: StoryText
+  keyNumbers: KeyNumber[]
+  years: YearStory[]
+  unplacedEvents: StoryText[]
+  findings: FindingStory[]
+  /** Null when no figure is corrected or doubtful. */
+  chartNote: StoryText | null
+  cantTell: StoryText[]
+  questions: Question[]
+}

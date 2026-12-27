@@ -181,7 +181,7 @@ function compareDates(a: string | null, b: string | null): number {
 }
 
 /** Quotes text from the file, cut short so a huge value can't fill the page. */
-function quote(text: string): string {
+export function quote(text: string): string {
   const characters = Array.from(text.slice(0, 100))
   return characters.length > 40 ? `"${characters.slice(0, 40).join('')}…"` : `"${text}"`
 }
