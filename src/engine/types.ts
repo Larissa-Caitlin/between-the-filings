@@ -366,6 +366,8 @@ export interface KeyNumber extends StoryText {
 export interface YearStory {
   year: string
   title: string
+  /** The year's events in a few words, for the closed row. At most two, then "and 3 more". */
+  events: StoryText[]
   /** One to three sentences. */
   sentences: StoryText[]
 }

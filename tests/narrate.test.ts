@@ -21,7 +21,7 @@ const headline = (...filings: unknown[]) => story(company('Acme Limited', ...fil
 
 function texts(s: Story): StoryText[] {
   return [
-    s.headline, ...s.keyNumbers, ...s.years.flatMap((y) => y.sentences), ...s.unplacedEvents,
+    s.headline, ...s.keyNumbers, ...s.years.flatMap((y) => [...y.events, ...y.sentences]), ...s.unplacedEvents,
     ...s.findings.flatMap((f) => [f.found, f.did, ...(f.switchText ? [f.switchText.on, f.switchText.off] : [])]),
     ...(s.chartNote ? [s.chartNote] : []), ...s.cantTell, ...s.questions,
   ]
@@ -107,7 +107,7 @@ describe('rules for every text', () => {
   })
   it.each(everyFile)('%s: never gives a cause', (_name, file) => {
     for (const s of combinations(file)) {
-      const checked = [s.headline, ...s.years.flatMap((y) => y.sentences), ...s.unplacedEvents].map((t) => t.text)
+      const checked = [s.headline, ...s.years.flatMap((y) => [...y.events, ...y.sentences]), ...s.unplacedEvents].map((t) => t.text)
       for (const text of [...checked, ...s.years.map((y) => y.title)]) {
         expect(text).not.toMatch(/covid|pandemic|because|due to|caused|led to|as a result/i)
       }
@@ -313,5 +313,38 @@ describe('events dated outside the accounts years', () => {
     expect(story(company('Acme', joined('D', '2010-05-01', 'Asha'))).unplacedEvents.map((e) => e.text)).toEqual([
       'Asha joined as a director. This filing is dated 1 May 2010, outside the years with accounts.',
     ])
+  })
+})
+
+describe('events in the closed year rows', () => {
+  const brief = (s: Story) => Object.fromEntries(s.years.filter((y) => y.events.length > 0).map((y) => [y.year, y.events.map((e) => e.text)]))
+  const event = (id: string, form: string, filed: string, more: Rec = {}): Rec => ({ id, form, filed, ...more })
+  const inYear = (...events: Rec[]) => brief(story(company('Acme', accounts(2010, 10), ...events)))['2010-11']
+
+  it('gives the sample file its events, with sources', () => {
+    const s = story(sample)
+    expect(brief(s)).toEqual({
+      '2016-17': ['Company incorporated'],
+      '2018-19': ['15,000 shares allotted, raising ₹45 lakh'],
+      '2019-20': ['Loan of ₹1.2 crore registered'],
+      '2020-21': ['Arvind Rao left and Farah Khan joined as directors'],
+    })
+    expect(s.years[4]?.events[0]?.sources.map((r) => r.id)).toEqual(['S1130', 'S1131'])
+  })
+  it('follows the loan switch', () => {
+    expect(brief(story(sample, { [LOAN]: false }))['2019-20']).toEqual(['Loan of ₹1.2 crore repaid', 'Loan of ₹1.2 crore registered'])
+  })
+  it('joins director names only when the filings have the same date', () => {
+    const left = event('L', 'Director left', '2010-05-01', { name: 'Asha' })
+    expect(inYear(left, event('J', 'Director joined', '2010-05-01', { name: 'Ravi' }))).toEqual(['Asha left and Ravi joined as directors'])
+    expect(inYear(left, event('J', 'Director joined', '2010-05-02', { name: 'Ravi' }))).toEqual(['Asha left as a director', 'Ravi joined as a director'])
+    expect(inYear(left, event('L2', 'Director left', '2010-05-01', { name: 'Mina' }))).toEqual(['Asha and Mina left as directors'])
+    expect(inYear(...['A', 'B', 'C'].map((id) => event(id, 'Director left', '2010-05-01', { name: id })))).toEqual(['3 people left as directors'])
+  })
+  it('shows two events, then counts the filings left', () => {
+    const loan = (n: number) => event(`N${n}`, 'Loan registered', `2010-06-0${n}`)
+    expect(inYear(loan(1), loan(2))).toEqual(['Loan registered', 'Loan registered'])
+    expect(inYear(loan(1), loan(2), loan(3), loan(4), event('X', 'Mystery', '2010-07-01'))).toEqual(['Loan registered', 'Loan registered', 'and 3 more'])
+    expect(inYear(event('X', 'Mystery', '2010-07-01'))).toEqual(["A form we don't recognise"])
   })
 })

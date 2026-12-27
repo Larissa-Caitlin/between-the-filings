@@ -34,6 +34,8 @@ const ABOUT_THE_SAME = 5
 /** ₹1 crore, ₹10 crore and ₹100 crore, in rupees. */
 const REVENUE_MILESTONES = [1_00_00_000, 10_00_00_000, 100_00_00_000]
 const MAX_LISTED = 6
+/** A closed year row lists this many events, then says how many more there are. */
+const MAX_BRIEF_EVENTS = 2
 const MAX_CANT_TELL = 5
 const MAX_QUESTIONS = 6
 /** So that one kind of problem can't fill the whole list. */
@@ -253,7 +255,7 @@ function writeYear(entry: YearEntry, index: number, context: Context): YearStory
   }
   const events = writeEvents(entry.year, context)
   if (events) sentences.push(events)
-  return { year: entry.year, title: yearTitle(entry, index, context), sentences }
+  return { year: entry.year, title: yearTitle(entry, index, context), events: writeBriefEvents(entry.year, context), sentences }
 }
 
 /** Says what stands out most about a year. The first rule that applies wins. */
@@ -394,6 +396,54 @@ function writeEvents(year: string, { data }: Context): StoryText | null {
   const more = filings.length - listed.length
   if (more > 0) listed.push(`and ${formatCount(more)} more`)
   return say(`Also filed this year: ${listed.join('; ')}.`, filings)
+}
+
+/** The same events in a few words. The full sentence has the names, dates and lenders. */
+function writeBriefEvents(year: string, { data }: Context): StoryText[] {
+  const groups: Filing[][] = []
+  for (const { filing } of data.events.filter((event) => event.year === year)) {
+    // Director changes are joined only when the filings have the same date.
+    const sameDay = isDirectorChange(filing)
+      ? groups.find(([first]) => first && isDirectorChange(first) && first.filed.iso === filing.filed.iso)
+      : undefined
+    if (sameDay) sameDay.push(filing)
+    else groups.push([filing])
+  }
+  const texts = groups.slice(0, MAX_BRIEF_EVENTS).map((group) => say(capitalise(describeBriefly(group)), group))
+  const rest = groups.slice(MAX_BRIEF_EVENTS).flat()
+  if (rest.length > 0) texts.push(say(`and ${formatCount(rest.length)} more`, rest))
+  return texts
+}
+
+function isDirectorChange({ kind }: Filing): boolean {
+  return kind === 'director-joined' || kind === 'director-left'
+}
+
+function describeBriefly(group: readonly Filing[]): string {
+  const [first] = group
+  if (!first) return ''
+  if (group.length > 1) {
+    const change = (kind: Filing['kind'], verb: string) => {
+      const people = group.filter((filing) => filing.kind === kind)
+      if (people.length === 0) return []
+      const names = people.map((filing) => filing.name ?? 'someone not named')
+      return [`${names.length > 2 ? `${formatCount(names.length)} people` : listOf(names)} ${verb}`]
+    }
+    return `${[...change('director-left', 'left'), ...change('director-joined', 'joined')].join(' and ')} as directors`
+  }
+  const amount = first.amount?.rupees != null ? ` of ${formatMoney(first.amount.rupees)}` : ''
+  switch (first.kind) {
+    case 'incorporation':
+      return 'company incorporated'
+    case 'loan-registered':
+      return `loan${amount} registered`
+    case 'loan-repaid':
+      return `loan${amount} repaid`
+    case 'unknown':
+      return "a form we don't recognise"
+    default:
+      return describe(first)
+  }
 }
 
 /** What an event filing says, as a short phrase. */

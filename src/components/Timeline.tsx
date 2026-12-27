@@ -39,6 +39,15 @@ export function Timeline({ story, charts, sources }: Props) {
                     <Words text={year.title} />
                   </h3>
                   <YearFigures revenue={charts.revenue.bars[index]} profit={charts.profit.bars[index]} />
+                  {year.events.length > 0 && (
+                    <span className="year-events">
+                      {year.events.map((event, place) => (
+                        <span key={place}>
+                          <Words text={event.text} />
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </summary>
                 <Sentences texts={year.sentences} sources={sources} />
               </details>
