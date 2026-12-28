@@ -1,8 +1,16 @@
-// Applies judgement calls that readers can undo, and returns the data the page shows.
-// Pure: the same input always gives the same result, and the input is never changed.
-import { byYear, groupCopies, label, latestVersion, versionOrder } from './detect'
-import { RUPEES_PER_UNIT, readFinancialYear, readUnit, toWholeRupees } from './normalise'
-import { readFormKind } from './parse'
+// Applies the judgement calls that readers can undo, and returns the data the page shows.
+import {
+  byYear,
+  financialYearOf,
+  groupCopies,
+  label,
+  latestVersion,
+  ref,
+  skippedYears,
+  tidySpaces,
+  versionOrder,
+} from './filings'
+import { RUPEES_PER_UNIT, byFiledDate, readFinancialYear, readUnit, toWholeRupees } from './normalise'
 import type {
   AccountsVersion,
   DecidedData,
@@ -11,6 +19,7 @@ import type {
   Filing,
   FilingRef,
   Finding,
+  FindingOf,
   Mark,
   Money,
   NoChangeReason,
@@ -26,12 +35,12 @@ import type {
 
 const MAX_SWITCHES = 3
 
-type FindingOf<T extends Finding['type']> = Extract<Finding, { type: T }>
 type Judgement = FindingOf<SwitchType>
 
 /** What to do with the unit of one filing, by position. */
 type UnitReadings = ReadonlyMap<number, { unit: Unit } | 'looks-wrong' | 'unchecked'>
 
+/** Pure: the same input always gives the same result, and the input is never changed. */
 export function decide(
   filings: readonly Filing[],
   findings: readonly Finding[],
@@ -40,7 +49,7 @@ export function decide(
   const distinct = groupCopies([...filings].sort((a, b) => a.position - b.position)).map((group) => group.filing)
   const accounts = byYear(distinct, 'accounts')
 
-  const { switches, noSwitch } = chooseSwitches(findings, accounts, choices)
+  const switches = chooseSwitches(findings, accounts, choices)
   const off = new Set(switches.filter((s) => !s.on).map((s) => s.id))
 
   const years = buildYears(distinct, findings, accounts, off)
@@ -49,7 +58,6 @@ export function decide(
 
   return {
     switches,
-    noSwitch,
     years,
     events,
     unplacedEvents,
@@ -67,22 +75,15 @@ function chooseSwitches(
   findings: readonly Finding[],
   accounts: ReadonlyMap<number, Filing[]>,
   choices: SwitchChoices,
-): { switches: Switch[]; noSwitch: string[] } {
+): Switch[] {
   // Sizes are measured with everything else on, so flipping one switch never changes which are offered.
   const readings = unitReadings(findings, new Set())
-  const ranked = findings
+  return findings
     .filter(isJudgement)
-    .map((finding) => ({ finding, largestChange: largestChange(finding, accounts, readings) }))
-    .sort((a, b) => b.largestChange - a.largestChange)
-  return {
-    switches: ranked.slice(0, MAX_SWITCHES).map(({ finding: { id, type }, largestChange }) => ({
-      id,
-      type,
-      on: !(Object.hasOwn(choices, id) && choices[id] === false),
-      largestChange,
-    })),
-    noSwitch: ranked.slice(MAX_SWITCHES).map(({ finding }) => finding.id),
-  }
+    .map((finding) => ({ id: finding.id, size: largestChange(finding, accounts, readings) }))
+    .sort((a, b) => b.size - a.size)
+    .slice(0, MAX_SWITCHES)
+    .map(({ id }) => ({ id, on: !(Object.hasOwn(choices, id) && choices[id] === false) }))
 }
 
 function isJudgement(finding: Finding): finding is Judgement {
@@ -92,6 +93,7 @@ function isJudgement(finding: Finding): finding is Judgement {
   )
 }
 
+/** The largest change in revenue or profit between on and off, in rupees. */
 function largestChange(
   finding: Judgement,
   accounts: ReadonlyMap<number, Filing[]>,
@@ -147,13 +149,13 @@ function buildYears(
 ): YearEntry[] {
   const returns = byYear(distinct, 'annual-return')
   const readings = unitReadings(findings, off)
-  const skippedYears = skippedAccountsYears(findings)
+  const skipped = skippedAccountsYears(findings)
   const shortYear = findings.find((f) => f.type === 'short-first-year')?.financialYears[0]
   const useFirstVersion = new Set(
     findings.filter((f) => f.type === 'revised-accounts' && off.has(f.id)).flatMap((f) => f.financialYears),
   )
 
-  const known = [...accounts.keys(), ...skippedYears].sort((a, b) => a - b)
+  const known = [...accounts.keys(), ...skipped].sort((a, b) => a - b)
   const first = known[0]
   const last = known.at(-1)
   const years: YearEntry[] = []
@@ -171,7 +173,7 @@ function buildYears(
     }
     const used = pickVersion(versions, !useFirstVersion.has(year))
     const { revenue, profit } = used ? readVersion(used, readings, versionMark(used)) : { revenue: null, profit: null }
-    const wasFiled = used !== undefined || skippedYears.has(start)
+    const wasFiled = used !== undefined || skipped.has(start)
     years.push({
       year,
       status: revenue || profit ? 'filed' : wasFiled ? 'unreadable' : 'not-filed',
@@ -188,14 +190,10 @@ function buildYears(
 
 /** Years whose Accounts record was too damaged to keep. */
 function skippedAccountsYears(findings: readonly Finding[]): Set<number> {
-  const years = new Set<number>()
-  for (const finding of findings) {
-    if (finding.type !== 'unreadable' || !finding.facts.skipped) continue
-    if (finding.facts.form === null || readFormKind(finding.facts.form) !== 'accounts') continue
-    const year = readFinancialYear(finding.financialYears[0] ?? '')
-    if (year !== null) years.add(year)
-  }
-  return years
+  const skipped = findings.flatMap(({ type, facts, financialYears }) =>
+    type === 'unreadable' && facts.skipped ? [{ form: facts.form, financialYear: financialYears[0] ?? null }] : [],
+  )
+  return new Set(skippedYears(skipped, 'accounts'))
 }
 
 function readVersion(filing: Filing, readings: UnitReadings, versionMark: Mark | null): AccountsVersion {
@@ -217,14 +215,11 @@ function readVersion(filing: Filing, readings: UnitReadings, versionMark: Mark |
       unit,
       filedValue: money.filedValue,
       filedUnit: money.filedUnit,
-      filed: filing.filed,
       marks: [...marks],
     }
   }
   return {
     ...ref(filing),
-    filed: filing.filed,
-    note: filing.note,
     revenue: figure(filing.revenue),
     profit: figure(filing.profit),
   }
@@ -235,7 +230,7 @@ function compareRevenue(
   previous: YearEntry | undefined,
   shortYear: string | undefined,
 ): RevenueChange {
-  const because = (reason: NoChangeReason): RevenueChange => ({ percent: null, reason, marks: [] })
+  const because = (reason: NoChangeReason): RevenueChange => ({ percent: null, reason })
   if (!revenue) return because('no-figures')
   if (!previous) return because('first-year')
   if (previous.status === 'not-filed') return because('previous-year-missing')
@@ -243,11 +238,7 @@ function compareRevenue(
   if (previous.year === shortYear) return because('previous-year-short')
   if (previous.revenue.rupees <= 0) return because('previous-revenue-not-positive')
   const percent = ((revenue.rupees - previous.revenue.rupees) / previous.revenue.rupees) * 100
-  return {
-    percent: oneDecimal(percent),
-    reason: null,
-    marks: [...new Set([...revenue.marks, ...previous.revenue.marks])],
-  }
+  return { percent: oneDecimal(percent), reason: null }
 }
 
 function oneDecimal(value: number): number {
@@ -257,7 +248,7 @@ function oneDecimal(value: number): number {
 
 function readShareholders(filing: Filing | undefined): YearEntry['shareholders'] {
   if (!filing || filing.shareholders === null) return null
-  return { ...ref(filing), count: filing.shareholders, filed: filing.filed }
+  return { ...ref(filing), count: filing.shareholders }
 }
 
 // Events
@@ -274,7 +265,7 @@ function placeEvents(
   )
   const events: StoryEvent[] = []
   const unplacedEvents: UnplacedEvent[] = []
-  for (const filing of byDate(distinct)) {
+  for (const filing of [...distinct].sort(byFiledDate)) {
     if (filing.kind === 'accounts' || filing.kind === 'annual-return') continue
     const { iso } = filing.filed
     if (iso === null) {
@@ -289,18 +280,6 @@ function placeEvents(
   return { events, unplacedEvents }
 }
 
-/** Financial years start on 1 April. */
-export function financialYearOf(iso: string): number {
-  const [year = 0, month = 1] = iso.split('-').map(Number)
-  return month >= 4 ? year : year - 1
-}
-
-/** Earliest first, undated last, and file order for the same day. */
-function byDate(filings: readonly Filing[]): Filing[] {
-  const key = (filing: Filing) => filing.filed.iso ?? '~'
-  return [...filings].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a.position - b.position))
-}
-
 // Directors
 
 function listDirectors(distinct: readonly Filing[]): Directors {
@@ -309,7 +288,7 @@ function listDirectors(distinct: readonly Filing[]): Directors {
   let lastFiling: Directors['lastFiling'] = null
   let mayBeIncomplete = true
 
-  for (const filing of byDate(distinct)) {
+  for (const filing of [...distinct].sort(byFiledDate)) {
     const people = filing.kind === 'incorporation' ? (filing.directors ?? []) : filing.name === null ? [] : [filing.name]
     const isDirectorFiling =
       filing.kind === 'incorporation' || filing.kind === 'director-joined' || filing.kind === 'director-left'
@@ -320,15 +299,11 @@ function listDirectors(distinct: readonly Filing[]): Directors {
     }
     if (filing.kind === 'incorporation') mayBeIncomplete = false
     for (const person of people) {
-      const name = person.trim().replace(/\s+/g, ' ')
+      const name = tidySpaces(person)
       if (filing.kind === 'director-left') names.delete(name.toLowerCase())
       else if (name !== '') names.set(name.toLowerCase(), name)
     }
     lastFiling = { ...ref(filing), date: filing.filed.iso }
   }
   return { names: [...names.values()], lastFiling, mayBeIncomplete, undated }
-}
-
-function ref(record: FilingRef): FilingRef {
-  return { position: record.position, id: record.id }
 }

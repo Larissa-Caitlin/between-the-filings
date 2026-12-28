@@ -22,7 +22,7 @@ const headline = (...filings: unknown[]) => story(company('Acme Limited', ...fil
 function texts(s: Story): StoryText[] {
   return [
     s.headline, ...s.keyNumbers, ...s.years.flatMap((y) => [...y.events, ...y.sentences]), ...s.unplacedEvents,
-    ...s.findings.flatMap((f) => [f.found, f.did, ...(f.switchText ? [f.switchText.on, f.switchText.off] : [])]),
+    ...s.findings.flatMap((f) => [f.found, f.did]),
     ...(s.chartNote ? [s.chartNote] : []), ...s.cantTell, ...s.questions,
   ]
 }
@@ -255,12 +255,11 @@ describe('the rest of the sample story', () => {
   it('has text for both positions of each switch, and shows the current one', () => {
     for (const id of [UNIT, REVISED, LOAN]) {
       const [a, b] = [finding(on, id), finding(story(sample, { [id]: false }), id)]
-      expect(a.switchText).not.toBeNull()
-      expect(a.did).toEqual(a.switchText?.on)
-      expect(b.did).toEqual(b.switchText?.off)
       expect(a.did.text).not.toBe(b.did.text)
     }
-    expect(on.findings.filter((f) => f.switchText)).toHaveLength(3)
+    const allOff = story(sample, { [UNIT]: false, [REVISED]: false, [LOAN]: false })
+    const differ = on.findings.filter((f) => f.did.text !== finding(allOff, f.findingId).did.text)
+    expect(differ.map((f) => f.findingId).sort()).toEqual([UNIT, REVISED, LOAN].sort())
   })
   it('explains the unit, the loan and the late filing', () => {
     expect(finding(on, UNIT).did.text).toContain('₹8.91 crore, which fits the years on either side')
@@ -286,8 +285,14 @@ describe('the rest of the sample story', () => {
   it('marks every sentence that gives a corrected or doubtful figure', () => {
     for (const s of combinations(sample)) {
       const year = s.years.find((y) => y.year === '2023-24')!.sentences[0]
-      expect(year?.marks).toEqual([year?.text.includes('₹8.91 crore') ? 'our-reading' : 'looks-wrong'])
+      expect(year?.text).toContain(year?.text.includes('₹8.91 crore') ? 'after we corrected the unit' : 'these figures look wrong')
     }
+  })
+  it('says when a change rests on a corrected or replaced figure', () => {
+    const change = (s: Story, name: string) => s.years.find((y) => y.year === name)!.sentences[1]?.text
+    expect(change(on, '2024-25')).toBe('Revenue rose 26.2% from the year before, using our corrected 2023-24 figure.')
+    expect(change(on, '2018-19')).toBe('Revenue rose 122.7% from the year before.')
+    expect(change(story(sample, { [REVISED]: false }), '2022-23')).toContain('using a 2021-22 figure that was replaced later')
   })
   it('asks about the missing year first', () => {
     expect(on.questions.map((q) => q.findingId)).toEqual(['missing-accounts', UNIT, LOAN, REVISED, 'missing-returns', 'late:10'])

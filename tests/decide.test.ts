@@ -44,12 +44,11 @@ describe('the sample file, all switches on', () => {
   const data = applySwitches(sample)
 
   it('offers exactly three switches in order', () => {
-    expect(data.switches.map((s) => [s.id, s.type, s.on, s.largestChange])).toEqual([
-      [UNIT, 'suspicious-unit', true, 88209000],
-      [REVISED, 'revised-accounts', true, 1000000],
-      [LOAN, 'loan-order', true, 0],
+    expect(data.switches.map((s) => [s.id, s.on])).toEqual([
+      [UNIT, true],
+      [REVISED, true],
+      [LOAN, true],
     ])
-    expect(data.noSwitch).toEqual([])
   })
   it('has 9 years, with only 2020-21 not filed', () => {
     expect(data.years.map((y) => [y.year, y.status])).toEqual([
@@ -63,7 +62,7 @@ describe('the sample file, all switches on', () => {
     const { revenue, profit } = yearOf(data, '2023-24')
     expect(revenue).toEqual({
       position: 18, id: 'S1239', rupees: 89100000, unit: 'crores', filedValue: 8.91, filedUnit: 'lakhs',
-      filed: { filedText: '2024-10-30', iso: '2024-10-30' }, marks: ['our-reading'],
+      marks: ['our-reading'],
     })
     expect(profit?.marks).toEqual(['our-reading'])
   })
@@ -83,11 +82,6 @@ describe('the sample file, all switches on', () => {
     expect(data.years.map((y) => change(data, y.year))).toEqual([
       'first-year', 'previous-year-short', 122.7, -7.6, 'no-figures', 'previous-year-missing', 54.5, 39.7, 26.2,
     ])
-  })
-  it('marks changes that rest on a corrected or revised figure', () => {
-    expect(yearOf(data, '2024-25').revenueChange.marks).toEqual(['our-reading'])
-    expect(yearOf(data, '2022-23').revenueChange.marks).toEqual(['revised'])
-    expect(yearOf(data, '2018-19').revenueChange.marks).toEqual([])
   })
   it('puts events in their years', () => {
     expect(data.events.map((e) => [e.filing.id, e.year, e.outsideAccountsYears])).toEqual([
@@ -124,7 +118,6 @@ describe('the sample file, switches off', () => {
     const { revenue, profit, unusedVersions } = yearOf(data, '2021-22')
     expect([revenue?.marks, profit?.marks]).toEqual([['replaced-later'], ['replaced-later']])
     expect(unusedVersions.map((v) => [v.id, v.revenue?.marks, v.profit?.marks])).toEqual([['S1171', ['revised'], ['revised']]])
-    expect(yearOf(data, '2022-23').revenueChange.marks).toEqual(['replaced-later'])
     expect(change(data, '2022-23')).toBe(58.4)
   })
   it('loan off', () => {
@@ -170,7 +163,9 @@ describe('more than three judgement calls', () => {
     expect(data.switches.map((s) => s.id)).toEqual([
       'suspicious-unit:2012-13', 'revised-accounts:2013-14', 'revised-accounts:2014-15',
     ])
-    expect(data.noSwitch).toEqual([small, loanOrder])
+    const offered = data.switches.map((s) => s.id)
+    const judged = file.findings.filter((f) => f.group === 'our-reading').map((f) => f.id)
+    expect(judged.filter((id) => !offered.includes(id)).sort()).toEqual([loanOrder, small].sort())
     expect(yearOf(data, '2011-12').revenue?.id).toBe('R1')
     expect(data.unplacedEvents.map((e) => e.filing.id)).toEqual(['P'])
   })

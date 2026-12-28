@@ -1,10 +1,24 @@
-// Finds problems in the data. It fixes nothing, chooses nothing and writes no sentences.
-import { RUPEES_PER_UNIT, readFinancialYear, readUnit, toWholeRupees } from './normalise'
-import { readFormKind } from './parse'
+// Finds problems in the data, without fixing anything, choosing anything or writing sentences.
+import {
+  addTo,
+  byYear,
+  compareText,
+  datedRef,
+  fourDigits,
+  groupCopies,
+  isMarkedRevised,
+  label,
+  latestVersion,
+  ref,
+  skippedKind,
+  skippedYear,
+  skippedYears,
+  startYear,
+} from './filings'
+import type { Group, YearlyKind } from './filings'
+import { RUPEES_PER_UNIT, byFiledDate, readUnit, toWholeRupees } from './normalise'
 import type {
-  DatedRef,
   Filing,
-  FilingRef,
   Finding,
   FindingGroup,
   FormKind,
@@ -20,14 +34,6 @@ export interface DetectInput {
   filings: readonly Filing[]
   skipped: readonly SkippedRecord[]
   issues: readonly NormaliseIssue[]
-}
-
-type YearlyKind = 'accounts' | 'annual-return'
-
-/** A record and any exact copies of it. */
-interface Group {
-  filing: Filing
-  copies: Filing[]
 }
 
 const GROUP_ORDER: FindingGroup[] = ['fixed', 'our-reading', 'cant-fix', 'worth-knowing']
@@ -126,7 +132,7 @@ function findDuplicates(groups: readonly Group[]): Finding[] {
       group: 'fixed',
       filings: copies.map(ref),
       financialYears: yearsOf(copies),
-      facts: { copies: copies.length, dates: copies.map((f) => ({ position: f.position, ...f.filed })) },
+      facts: { copies: copies.length },
     }))
 }
 
@@ -142,7 +148,7 @@ function findRevisedAccounts(accounts: ReadonlyMap<number, Filing[]>): Finding[]
       filings: versions.map(ref),
       financialYears: [label(year)],
       facts: {
-        versions: versions.map((f) => ({ ...datedRef(f), revenue: f.revenue, profit: f.profit, note: f.note })),
+        versions: versions.map((f) => ({ ...datedRef(f), note: f.note })),
       },
     }))
 }
@@ -193,7 +199,6 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
       filings: [{ position: point.position, id: point.id }],
       financialYears: [point.year],
       facts: {
-        filedValue: revenue.filedValue,
         filedUnit: revenue.filedUnit,
         rupees: point.rupees,
         before,
@@ -362,7 +367,6 @@ function findUnreadable(
       facts: {
         skipped: true,
         form: record.form,
-        filedText: null,
         problems: [{ code: 'skipped', message: record.reason }],
       },
     }
@@ -381,7 +385,6 @@ function findUnreadable(
       facts: {
         skipped: false,
         form: filing.form,
-        filedText: filing.filed.filedText,
         problems: [
           ...reported.map(({ code, message }) => ({ code, message })),
           ...(missing === null ? [] : [{ code: missing, message: null }]),
@@ -424,7 +427,7 @@ function findOutOfOrder(inFileOrder: readonly Filing[]): Finding[] {
       group: 'worth-knowing',
       filings: involved.map(ref),
       financialYears: yearsOf(involved),
-      facts: { records: involved.map(datedRef) },
+      facts: {},
     },
   ]
 }
@@ -490,7 +493,7 @@ function findShortFirstYear(distinct: readonly Filing[], range: YearRange | null
   const yearEnd = `${fourDigits(range.first + 1)}-03-31`
   const incorporation = distinct
     .filter((f) => f.kind === 'incorporation' && f.filed.iso !== null)
-    .sort((a, b) => compareText(a.filed.iso ?? '', b.filed.iso ?? ''))[0]
+    .sort(byFiledDate)[0]
   const incorporated = incorporation?.filed.iso
   if (!incorporation || !incorporated || incorporated <= yearStart || incorporated > yearEnd) return []
   return [
@@ -500,7 +503,7 @@ function findShortFirstYear(distinct: readonly Filing[], range: YearRange | null
       group: 'worth-knowing',
       filings: [ref(incorporation)],
       financialYears: [label(range.first)],
-      facts: { incorporated, yearStart, yearEnd, days: daysBetween(incorporated, yearEnd) + 1 },
+      facts: { incorporated, yearEnd, days: daysBetween(incorporated, yearEnd) + 1 },
     },
   ]
 }
@@ -524,80 +527,7 @@ function findUnknownForms(inFileOrder: readonly Filing[]): Finding[] {
   ]
 }
 
-// Grouping
-
-/** Puts records with the same ID and the same content together, in file order. */
-export function groupCopies(inFileOrder: readonly Filing[]): Group[] {
-  const groups = new Map<string, Group>()
-  for (const filing of inFileOrder) {
-    const key = contentKey(filing)
-    const group = groups.get(key)
-    if (group) group.copies.push(filing)
-    else groups.set(key, { filing, copies: [filing] })
-  }
-  return [...groups.values()]
-}
-
-/** Everything that makes a record what it is, after conversion. Leaves out position and how dates were written. */
-function contentKey(f: Filing): string {
-  const money = (m: Money | null) => m && (m.rupees ?? [m.filedValue, m.filedUnit])
-  return JSON.stringify([
-    f.id.trim(),
-    f.kind === 'unknown' ? f.form.trim().toLowerCase() : f.kind,
-    f.filed.iso ?? [f.filed.filedText],
-    f.financialYear && (f.financialYear.startYear ?? f.financialYear.filedText),
-    [f.revenue, f.profit, f.capital, f.raised, f.amount].map(money),
-    f.shares,
-    f.shareholders,
-    f.lender,
-    f.name,
-    f.directors,
-    f.note,
-  ])
-}
-
-/** Filings of one kind for each year, earliest first and undated last. On the same date, a lone "Revised" one comes last. */
-export function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number, Filing[]> {
-  const years = new Map<number, Filing[]>()
-  for (const filing of filings) {
-    const year = startYear(filing)
-    if (filing.kind === kind && year !== null) addTo(years, year, filing)
-  }
-  for (const versions of years.values()) {
-    const isLast = (filing: Filing) => isOnlyRevised(filing, versions.filter((f) => f.filed.iso === filing.filed.iso))
-    const last = new Set(versions.filter(isLast))
-    versions.sort(
-      (a, b) =>
-        compareText(a.filed.iso ?? '~', b.filed.iso ?? '~') || Number(last.has(a)) - Number(last.has(b)) || a.position - b.position,
-    )
-  }
-  return years
-}
-
-/** The last dated version, or the last one listed if none has a date. */
-export function latestVersion(versions: readonly Filing[]): Filing | undefined {
-  return versions.filter((f) => f.filed.iso !== null).at(-1) ?? versions.at(-1)
-}
-
-/** True for one marked "Revised" when no other filing with the same date is. */
-function isOnlyRevised(filing: { note: string | null }, sameDate: readonly { note: string | null }[]): boolean {
-  return isMarkedRevised(filing) && sameDate.length > 1 && sameDate.filter(isMarkedRevised).length === 1
-}
-
-/**
- * How we know which version is newest. Takes versions in the order byYear gives.
- * by-date: its date is the latest. by-note: several share that date, and only one is marked "Revised".
- * latest-unclear: several share the newest date. all-unclear: the first one listed shares it too.
- */
-export function versionOrder(
-  versions: readonly { date: string | null; note: string | null }[],
-): 'by-date' | 'by-note' | 'latest-unclear' | 'all-unclear' {
-  const latest = versions.filter(({ date }) => date !== null).at(-1)?.date ?? null
-  const tied = versions.filter(({ date }) => date === latest)
-  if (tied.length < 2) return 'by-date'
-  if (tied.some((version) => isOnlyRevised(version, tied))) return 'by-note'
-  return versions[0]?.date === latest ? 'all-unclear' : 'latest-unclear'
-}
+// Loans
 
 interface Loan {
   filing: Filing
@@ -620,12 +550,6 @@ function loansByKey(filings: readonly Filing[], kind: FormKind): Map<string, Loa
   return loans
 }
 
-function addTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  const list = map.get(key)
-  if (list) list.push(value)
-  else map.set(key, [value])
-}
-
 // Years and dates
 
 interface YearRange {
@@ -646,25 +570,6 @@ function yearsWithout(range: YearRange | null, found: ReadonlySet<number>): numb
   return missing
 }
 
-function skippedKind(record: SkippedRecord): FormKind | null {
-  return record.form === null ? null : readFormKind(record.form)
-}
-
-function skippedYear(record: SkippedRecord): number | null {
-  return record.financialYear === null ? null : readFinancialYear(record.financialYear)
-}
-
-function skippedYears(skipped: readonly SkippedRecord[], kind: YearlyKind): number[] {
-  return skipped
-    .filter((record) => skippedKind(record) === kind)
-    .map(skippedYear)
-    .filter((year) => year !== null)
-}
-
-function startYear(filing: Filing): number | null {
-  return filing.financialYear?.startYear ?? null
-}
-
 /** The financial years of these records, each once, in order. */
 function yearsOf(filings: readonly Filing[]): string[] {
   const years = new Set(filings.map(startYear).filter((year) => year !== null))
@@ -673,15 +578,6 @@ function yearsOf(filings: readonly Filing[]): string[] {
 
 function inYearOrder<T>(years: ReadonlyMap<number, T>): [number, T][] {
   return [...years].sort(([a], [b]) => a - b)
-}
-
-/** 2018 becomes 2018-19. */
-export function label(year: number): string {
-  return `${fourDigits(year)}-${String((year + 1) % 100).padStart(2, '0')}`
-}
-
-function fourDigits(year: number): string {
-  return String(year).padStart(4, '0')
 }
 
 function usualDate(form: YearlyKind, year: number): string {
@@ -711,18 +607,3 @@ function missingFigures(filing: Filing): MissingFigures | null {
   return filing.profit === null ? 'missing-profit' : null
 }
 
-function isMarkedRevised({ note }: { note: string | null }): boolean {
-  return note?.trim().toLowerCase() === 'revised'
-}
-
-function ref(record: FilingRef): FilingRef {
-  return { position: record.position, id: record.id }
-}
-
-function datedRef(filing: Filing): DatedRef {
-  return { ...ref(filing), date: filing.filed.iso }
-}
-
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0
-}

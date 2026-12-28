@@ -24,7 +24,10 @@ The page also shows the problems in the data and lets readers undo our judgement
 ## Structure
 
 - `public/samples/` - the original filings.json, which must never be edited, and three made-up test files.
-- `src/engine/` - types, parse, normalise, detect, decide, narrate, chart, sources, labels, index.
+- `src/engine/` - types, parse, normalise, filings (shared helpers), detect, decide, chart, sources, labels, index.
+- `src/engine/narrate/` - the story text: headline, years, findings, questions (with the limits), shared helpers, index.
+- `src/App.tsx` - the order of the page.
+- `src/hooks/` - useFile (opening files), useChoices (switches, change bar, undo, scrolling, focus), useOpenToPrint.
 - `src/components/` - Headline, Chart, Timeline, Findings, Questions, FilePicker, Message, ChangeBar, Sentences, Sources, Words.
 - `src/format.ts` - display formatting.
 - `tests/` - engine tests.

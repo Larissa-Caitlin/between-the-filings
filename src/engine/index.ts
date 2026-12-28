@@ -1,4 +1,4 @@
-// The engine's public entry point. The UI imports only from here.
+// Lists everything the page may use from the engine.
 import { decide } from './decide'
 import { detectFindings } from './detect'
 import { narrate } from './narrate'

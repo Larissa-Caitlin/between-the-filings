@@ -1,4 +1,4 @@
-// Shared types for the engine. Types only, no code.
+// Describes every kind of data the engine reads and returns.
 
 export type FormKind =
   | 'incorporation'
@@ -177,12 +177,9 @@ export interface MissingFacts {
 export interface FindingFacts {
   'mixed-units': { units: { unit: Unit; filings: FilingRef[] }[] }
   'date-format': { dates: { position: number; id: string; filedText: string; iso: string }[] }
-  duplicate: { copies: number; dates: { position: number; filedText: string | null; iso: string | null }[] }
-  'revised-accounts': {
-    versions: (DatedRef & { revenue: Money | null; profit: Money | null; note: string | null })[]
-  }
+  duplicate: { copies: number }
+  'revised-accounts': { versions: (DatedRef & { note: string | null })[] }
   'suspicious-unit': {
-    filedValue: number
     filedUnit: string | null
     rupees: number
     before: YearRevenue
@@ -212,14 +209,13 @@ export interface FindingFacts {
   unreadable: {
     skipped: boolean
     form: string | null
-    filedText: string | null
     /** Messages come from parse.ts or normalise.ts. Figures missing from accounts have none. */
     problems: { code: IssueCode | 'skipped' | MissingFigures; message: string | null }[]
   }
   'unknown-form': { forms: { form: string; filings: FilingRef[] }[] }
   'conflicting-id': { versions: (DatedRef & { form: string })[] }
-  /** The fewest records to take out so that the rest are in date order. */
-  'out-of-order': { records: DatedRef[] }
+  /** Its filings are the fewest to take out so that the rest are in date order. */
+  'out-of-order': Record<string, never>
   late: {
     form: 'accounts' | 'annual-return'
     filed: string
@@ -228,12 +224,12 @@ export interface FindingFacts {
     /** Set when the law gave every company more time for that year's AGM. */
     agmExtendedByMonths: number | null
   }
-  'short-first-year': { incorporated: string; yearStart: string; yearEnd: string; days: number }
+  'short-first-year': { incorporated: string; yearEnd: string; days: number }
 }
 
 export type FindingType = keyof FindingFacts
 
-interface FindingOf<T extends FindingType> {
+interface FindingShape<T extends FindingType> {
   /** The same file always gives the same IDs. */
   id: string
   type: T
@@ -244,7 +240,10 @@ interface FindingOf<T extends FindingType> {
 }
 
 /** Checking `type` also tells TypeScript which facts are there. */
-export type Finding = { [T in FindingType]: FindingOf<T> }[FindingType]
+export type Finding = { [T in FindingType]: FindingShape<T> }[FindingType]
+
+/** One type of finding, such as FindingOf<'late'>. */
+export type FindingOf<T extends FindingType> = Extract<Finding, { type: T }>
 
 /** What the reader chose, by finding ID. True means our reading. Anything left out is on. */
 export type SwitchChoices = Readonly<Record<string, boolean>>
@@ -254,10 +253,7 @@ export type SwitchType = 'suspicious-unit' | 'revised-accounts' | 'loan-order'
 export interface Switch {
   /** The ID of the finding it belongs to. */
   id: string
-  type: SwitchType
   on: boolean
-  /** The largest change in revenue or profit between on and off, in rupees. */
-  largestChange: number
 }
 
 /**
@@ -277,13 +273,10 @@ export interface Figure extends FilingRef {
   unit: Unit
   filedValue: number
   filedUnit: string | null
-  filed: FiledDate
   marks: Mark[]
 }
 
 export interface AccountsVersion extends FilingRef {
-  filed: FiledDate
-  note: string | null
   /** Null when the figure is missing or can't be converted. */
   revenue: Figure | null
   profit: Figure | null
@@ -297,10 +290,7 @@ export type NoChangeReason =
   | 'previous-year-short'
   | 'previous-revenue-not-positive'
 
-/** Marks come from both years' revenue, so a change based on a corrected figure is marked too. */
-export type RevenueChange =
-  | { percent: number; reason: null; marks: Mark[] }
-  | { percent: null; reason: NoChangeReason; marks: [] }
+export type RevenueChange = { percent: number; reason: null } | { percent: null; reason: NoChangeReason }
 
 export interface YearEntry {
   year: string
@@ -311,7 +301,7 @@ export interface YearEntry {
   /** Null when there is no profit figure. */
   isLoss: boolean | null
   unusedVersions: AccountsVersion[]
-  shareholders: (FilingRef & { count: number; filed: FiledDate }) | null
+  shareholders: (FilingRef & { count: number }) | null
 }
 
 export interface StoryEvent {
@@ -339,8 +329,6 @@ export interface Directors {
 
 export interface DecidedData {
   switches: Switch[]
-  /** Findings where we applied our reading without offering a switch. */
-  noSwitch: string[]
   years: YearEntry[]
   events: StoryEvent[]
   unplacedEvents: UnplacedEvent[]
@@ -366,8 +354,6 @@ export interface StoryText {
   text: string
   /** Empty only when no record in the file supports the text, such as "no accounts". */
   sources: FilingRef[]
-  /** Set when the text gives a corrected, doubtful or revised figure. */
-  marks: Mark[]
 }
 
 export interface KeyNumber extends StoryText {
@@ -392,8 +378,6 @@ export interface FindingStory {
   found: StoryText
   /** What we did, with the switches as they are now. */
   did: StoryText
-  /** The text for both positions. Null when there is no switch. */
-  switchText: { on: StoryText; off: StoryText } | null
   /** Every record behind what we found and what we did. */
   sources: FilingRef[]
 }

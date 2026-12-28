@@ -56,7 +56,7 @@ describe('the sample file', () => {
 
   it('carries the facts', () => {
     expect(only(findings, 'suspicious-unit')[0]?.facts).toMatchObject({
-      filedValue: 8.91, filedUnit: 'lakhs', rupees: 891000, suggestedUnit: 'crores', suggestedRupees: 89100000,
+      filedUnit: 'lakhs', rupees: 891000, suggestedUnit: 'crores', suggestedRupees: 89100000,
       before: { id: 'S1204', rupees: 63800000 }, after: { id: 'S1266', rupees: 112460000 },
     })
     expect(only(findings, 'loan-order')[0]?.facts).toEqual({

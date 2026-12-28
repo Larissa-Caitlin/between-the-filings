@@ -1,5 +1,4 @@
-// Converts dates, financial years and money. Keeps every filed value.
-// It does not merge duplicates or correct any figure.
+// Converts dates, financial years and money, and keeps every filed value next to the converted one.
 import type {
   FiledDate,
   Filing,
@@ -58,7 +57,7 @@ export function normaliseFilings(records: readonly RawFiling[]): NormaliseResult
     })
   }
 
-  filings.sort((a, b) => compareDates(a.filed.iso, b.filed.iso) || a.position - b.position)
+  filings.sort(byFiledDate)
   return { filings, issues }
 }
 
@@ -172,12 +171,12 @@ function daysInMonth(year: number, month: number): number {
   return [4, 6, 9, 11].includes(month) ? 30 : 31
 }
 
-/** Earliest first, unknown dates last. */
-function compareDates(a: string | null, b: string | null): number {
-  if (a === b) return 0
-  if (a === null) return 1
-  if (b === null) return -1
-  return a < b ? -1 : 1
+/** Sorts by filed date, unknown dates last, then by place in the file. */
+export function byFiledDate(a: Filing, b: Filing): number {
+  if (a.filed.iso === b.filed.iso) return a.position - b.position
+  if (a.filed.iso === null) return 1
+  if (b.filed.iso === null) return -1
+  return a.filed.iso < b.filed.iso ? -1 : 1
 }
 
 /** Quotes text from the file, cut short so a huge value can't fill the page. */

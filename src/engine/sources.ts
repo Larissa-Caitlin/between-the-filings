@@ -1,7 +1,7 @@
 // Says what each filing gave: the filed value, unit, ID and date.
 import { formatCount, formatDate, formatFiled, formatMoney } from '../format'
 import { BREAK_EVEN, UNIT_NAMES, figuresByFiling } from './narrate'
-import { financialYearOf } from './decide'
+import { compareText, financialYearOf, startYear } from './filings'
 import { quote, readUnit } from './normalise'
 import type { DecidedData, Figure, FiledDate, Filing, FilingRef, FilingSource, LoadedFile, Money } from './types'
 
@@ -21,12 +21,12 @@ export function createSourceReader(file: LoadedFile, data: DecidedData): SourceR
   const place = (ref: FilingRef) => {
     const filing = filings.get(ref.position)
     const iso = filing?.filed.iso ?? null
-    return { year: filing?.financialYear?.startYear ?? (iso === null ? Infinity : financialYearOf(iso)), iso: iso ?? '~' }
+    return { year: (filing && startYear(filing)) ?? (iso === null ? Infinity : financialYearOf(iso)), iso: iso ?? '~' }
   }
   const order = (refs: readonly FilingRef[]) =>
     refs
       .map((ref) => ({ ref, ...place(ref) }))
-      .sort((a, b) => (a.year === b.year ? 0 : a.year - b.year) || (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.ref.position - b.ref.position))
+      .sort((a, b) => (a.year === b.year ? 0 : a.year - b.year) || compareText(a.iso, b.iso) || a.ref.position - b.ref.position)
       .map(({ ref }) => ref)
   return {
     order,

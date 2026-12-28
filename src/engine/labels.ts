@@ -1,6 +1,6 @@
-// Fixed text for the page, names for the switches, and what a flipped switch changed.
+// Holds the fixed text of the page, and names the groups, switches and changes.
 import { formatCount, formatDate, formatMoney } from '../format'
-import { versionOrder } from './detect'
+import { tidySpaces, versionOrder } from './filings'
 import { BREAK_EVEN, UNIT_NAMES } from './narrate'
 import { readUnit } from './normalise'
 import type {
@@ -120,7 +120,7 @@ export function skippedNotice({ findings, filings }: LoadedFile): SkippedNotice 
 
 /** The name of the browser tab. A very long company name is cut short. */
 export function tabTitle(company: string | null): string {
-  const name = company?.trim().replace(/\s+/g, ' ') ?? ''
+  const name = tidySpaces(company ?? '')
   const site = 'Company filings story'
   if (name === '') return site
   const letters = Array.from(name.slice(0, 200))
