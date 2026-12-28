@@ -158,8 +158,8 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
   for (const [year, versions] of inYearOrder(accounts)) {
     const latest = latestVersion(versions)
     const revenue = latest?.revenue
-    // Zero may be true and no unit explains it, so it is neither flagged nor compared with.
-    if (!latest || !revenue || revenue.rupees === null || revenue.rupees === 0) continue
+    // No unit explains revenue of zero or below, so it is neither flagged nor compared with.
+    if (!latest || !revenue || revenue.rupees === null || revenue.rupees <= 0) continue
     years.push({ revenue, point: { ...ref(latest), year: label(year), rupees: revenue.rupees } })
   }
 
@@ -220,8 +220,7 @@ function findUncheckedUnits(years: readonly YearRevenue[]): Finding[] {
   const beforeLast = years.at(-2)
   if (!first || !second || !last || !beforeLast) return []
   const isFar = (a: YearRevenue, b: YearRevenue) => {
-    const [smaller, larger] = [Math.abs(a.rupees), Math.abs(b.rupees)].sort((x, y) => x - y) as [number, number]
-    return smaller * SUSPICIOUS_TIMES < larger
+    return Math.min(a.rupees, b.rupees) * SUSPICIOUS_TIMES < Math.max(a.rupees, b.rupees)
   }
   const finding = (unchecked: YearRevenue[], neighbour: YearRevenue | null): Finding => ({
     id: `unchecked-unit:${unchecked[0]?.year}`,

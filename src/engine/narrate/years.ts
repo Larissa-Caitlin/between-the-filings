@@ -1,7 +1,7 @@
 // Writes the year list, the directors on record and the events that have no year.
 import { formatCount, formatMoney, formatPercent } from '../../format'
 import { quote } from '../normalise'
-import { MAX_LISTED, UNIT_NAMES, capitalise, counted, countedWord, dateOf, filedUnitName, inWords, listOf, money, refsForYear, say, shorten } from './shared'
+import { MAX_LISTED, UNIT_NAMES, capitalise, counted, countedWord, dateOf, filedUnitName, inWords, listOf, money, refsForYear, say } from './shared'
 import type { Context } from './shared'
 import type { Figure, Filing, FindingOf, Mark, StoryEvent, StoryText, UnplacedEvent, YearEntry, YearStory } from '../types'
 
@@ -286,7 +286,7 @@ export function writeDirectors({ data }: Context, filings: readonly Filing[]): S
   if (!lastFiling) return null
   const kinds: Filing['kind'][] = ['incorporation', 'director-joined', 'director-left']
   const used = filings.filter((f) => kinds.includes(f.kind) && f.filed.iso !== null)
-  const people = names.length === 0 ? 'No directors we can name' : shorten(names)
+  const people = names.length === 0 ? 'No directors we can name' : listOf(names)
   const notes = [
     mayBeIncomplete ? ' There may be others, as no dated incorporation filing names the first directors.' : '',
     undated.length > 0 ? ` This leaves out ${countedWord(undated.length, 'director filing')} with no readable date.` : '',

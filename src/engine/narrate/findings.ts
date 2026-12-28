@@ -319,6 +319,8 @@ function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingTex
   const place = record?.id
     ? `${record.id} is record ${record.position} in the file.`
     : `This is record ${record?.position} in the file.`
+  // Names the record, so several of these can be told apart before they are opened.
+  const named = (title: string) => `${title}: ${record?.id ?? `record ${record?.position}`}`
   const reasons = facts.problems.map(({ code, message }) =>
     code === 'missing-revenue'
       ? 'The accounts give no revenue figure.'
@@ -333,13 +335,13 @@ function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingTex
     const state = isMissing ? 'is missing' : "can't be read"
     const figures = facts.form !== null && readFormKind(facts.form) === 'accounts' ? ', including its figures' : ''
     return {
-      title: isMissing ? 'A filing with no date' : "A date we can't read",
+      title: named(isMissing ? 'A filing with no date' : "A date we can't read"),
       found: say(`${place} ${reasons.filter(Boolean).join(' ')}`, filings),
       did: say(`Only the date ${state}. We kept the rest of the record${figures}.`, filings),
     }
   }
   return {
-    title: facts.skipped ? "A record we can't use" : 'A record with a gap',
+    title: named(facts.skipped ? "A record we can't use" : 'A record with a gap'),
     found: say(`${place} ${reasons.filter(Boolean).join(' ')}`, filings),
     did: say(
       facts.skipped ? 'We left this record out.' : 'We kept the record, and left out only the part that is missing or unclear.',

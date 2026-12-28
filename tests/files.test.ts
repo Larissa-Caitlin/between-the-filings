@@ -50,7 +50,7 @@ describe('files that need extra words', () => {
   })
   it('names a skipped record by its place when it has no ID', () => {
     const file = load('{"filings":[{"id":"A","form":"X","filed":"2010-05-01"},7,{"form":"X","filed":"2010-05-01"},{"id":"C"}]}')
-    const found = story(file).findings.filter((f) => f.title === "A record we can't use").map((f) => f.found.text)
+    const found = story(file).findings.filter((f) => f.title.startsWith("A record we can't use")).map((f) => f.found.text)
     expect(found.map((text) => text.split('.')[0])).toEqual(['This is record 2 in the file', 'This is record 3 in the file', 'C is record 4 in the file'])
   })
   it('has nothing to draw without accounts, or when no figure can be read', () => {

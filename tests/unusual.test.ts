@@ -42,7 +42,7 @@ describe('a broken date with good figures', () => {
   it("says only the date can't be read, everywhere", () => {
     const s = story(file)
     const { title, found, did } = find(file, id)
-    expect(title).toBe("A date we can't read")
+    expect(title).toBe("A date we can't read: AC2011")
     expect(found.text).toBe('AC2011 is record 2 in the file. The filed date "31/02/2012" isn\'t a real date we can read.')
     expect(did.text).toBe("Only the date can't be read. We kept the rest of the record, including its figures.")
     expect(s.cantTell.map((t) => t.text)).toContain("When AC2011 was filed. Only its date can't be read.")
@@ -52,11 +52,11 @@ describe('a broken date with good figures', () => {
   })
   it('keeps the wider wording when something else is wrong too', () => {
     const both = load([accounts(2010, 10), accounts(2011, 12, { filed: 'soon', unit: 'millions' })])
-    expect(find(both, id).title).toBe('A record with a gap')
+    expect(find(both, id).title).toMatch(/^A record with a gap: /)
   })
   it('says when there is no date, and mentions figures only for accounts', () => {
     const none = load([accounts(2010, 10), { id: 'D', form: 'Director joined', name: 'N' }])
-    expect(find(none, id).title).toBe('A filing with no date')
+    expect(find(none, id).title).toBe('A filing with no date: D')
     expect(find(none, id).did.text).toBe('Only the date is missing. We kept the rest of the record.')
   })
 })

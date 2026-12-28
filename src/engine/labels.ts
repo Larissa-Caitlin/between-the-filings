@@ -36,6 +36,8 @@ export const pageText = {
   samples: 'Or try a sample',
   noCompany: 'No company name in the file',
   about: "This page explains a company's MCA filings, the records it sends to India's Ministry of Corporate Affairs.",
+  wholeNote: 'Show the whole note',
+  shortNote: 'Show less',
   directors: 'Directors on record',
   revenueChart: 'Revenue by year',
   profitChart: 'Profit by year',

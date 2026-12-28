@@ -50,9 +50,9 @@ export function normaliseFilings(records: readonly RawFiling[]): NormaliseResult
       amount: convertInr('amount_inr', record.amountInr, report),
       shares: record.shares,
       shareholders: record.shareholders,
-      lender: record.lender,
-      name: record.name,
-      directors: record.directors,
+      lender: blankToNull(record.lender),
+      name: blankToNull(record.name),
+      directors: record.directors && record.directors.filter((name) => name.trim() !== ''),
       note: record.note,
     })
   }
@@ -87,6 +87,11 @@ export function readFinancialYear(text: string): number | null {
   if (!match) return null
   const start = Number(match[1])
   return (start + 1) % 100 === Number(match[2]) ? start : null
+}
+
+/** A name made only of spaces is no name. */
+function blankToNull(text: string | null): string | null {
+  return text === null || text.trim() === '' ? null : text
 }
 
 type Report = (code: IssueCode, message: string) => void

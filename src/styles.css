@@ -189,6 +189,19 @@ h1:focus {
   color: var(--quiet);
 }
 
+/* Two lines. NOTE_LINES in Headline.tsx must match. */
+.note .short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.top .note .link {
+  margin: 0;
+  padding: 0;
+}
+
 /* Headline and key numbers */
 
 .page > .opening {
@@ -717,6 +730,8 @@ details.finding {
 
 .finding > summary::after {
   flex: none;
+  /* In line with the arrows in the year list. */
+  margin-right: 0;
 }
 
 .findings > .more {
@@ -1108,7 +1123,38 @@ details.finding .finding-body {
   }
 }
 
+/*
+ * High-contrast themes replace every colour, so bars are told apart by pattern:
+ * solid for normal, slanted stripes for a loss, hollow for our reading, upright stripes for one that
+ * looks wrong. None of these changes the size of a bar.
+ */
+@media (forced-colors: active) {
+  .fill {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .loss .fill {
+    background: repeating-linear-gradient(45deg, ButtonText 0 3px, ButtonFace 3px 6px);
+    box-shadow: inset 0 0 0 1px ButtonText;
+  }
+
+  .our-reading .fill {
+    background: ButtonFace;
+    box-shadow: inset 0 0 0 3px ButtonText;
+  }
+
+  .looks-wrong .fill {
+    background: repeating-linear-gradient(90deg, ButtonText 0 6px, ButtonFace 6px 12px);
+    box-shadow: inset 0 0 0 1px ButtonText;
+  }
+}
+
 @media print {
+  .note .short {
+    display: block;
+  }
+
   :root {
     background: none;
     font-size: 12px;
