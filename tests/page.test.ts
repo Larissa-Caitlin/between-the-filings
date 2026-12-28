@@ -43,13 +43,13 @@ describe('charts for the sample file', () => {
       expect(bar(chart, '2023-24').tone).toBe('our-reading')
       expect(bar(chart, '2023-24').notes[0]).toBe('Our reading')
     }
-    expect(bar(revenue, '2023-24').notes).toEqual(['Our reading', 'Filed as 8.91 lakhs'])
-    expect(bar(profit, '2023-24').notes).toEqual(['Our reading', 'Filed as 0.77 lakhs'])
+    expect(bar(revenue, '2023-24').notes).toEqual(['Our reading', 'Filed as 8.91 lakh'])
+    expect(bar(profit, '2023-24').notes).toEqual(['Our reading', 'Filed as 0.77 lakh'])
     expect(bar(revenue, '2021-22').notes).toEqual(['Latest version'])
   })
   it('unit switch off', () => {
     const { revenue, profit } = charts({ [UNIT]: false })
-    expect(bar(revenue, '2023-24')).toMatchObject({ tone: 'looks-wrong', valueText: '₹8.91 lakh', notes: ['Looks wrong', 'Filed as 8.91 lakhs'] })
+    expect(bar(revenue, '2023-24')).toMatchObject({ tone: 'looks-wrong', valueText: '₹8.91 lakh', notes: ['Looks wrong', 'Filed as 8.91 lakh'] })
     expect(bar(profit, '2023-24')).toMatchObject({ tone: 'looks-wrong', valueText: 'Profit ₹77,000' })
     // Never enlarged: under 1% of the tallest bar.
     expect(size(revenue, '2023-24')).toBeCloseTo((8.91 / 1124.6) * 100)

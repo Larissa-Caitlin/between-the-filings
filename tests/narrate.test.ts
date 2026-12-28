@@ -60,12 +60,12 @@ const everyFile: [string, LoadedFile][] = [['sample', sample], ...Object.entries
 describe('headline for the sample file', () => {
   it('all switches on', () => {
     expect(story(sample).headline.text).toBe(
-      "Tarangini Packaging grew from ₹18.4 lakh in revenue in 2016-17 to ₹11.25 crore in 2024-25, with losses in two years. One year's accounts are missing, and we corrected the unit on another.",
+      "Tarangini Packaging grew from ₹18.4 lakh in revenue in 2016-17 to ₹11.25 crore in 2024-25, with losses in two years. One year's accounts aren't in this file, and we corrected the unit on another.",
     )
   })
   it('unit switch off', () => {
     expect(story(sample, { [UNIT]: false }).headline.text).toBe(
-      "Tarangini Packaging grew from ₹18.4 lakh in revenue in 2016-17 to ₹11.25 crore in 2024-25, with losses in two years. One year's accounts are missing, and the 2023-24 figures look wrong.",
+      "Tarangini Packaging grew from ₹18.4 lakh in revenue in 2016-17 to ₹11.25 crore in 2024-25, with losses in two years. One year's accounts aren't in this file, and the 2023-24 figures look wrong.",
     )
   })
 })
@@ -78,7 +78,7 @@ describe('other headlines', () => {
     ['one year', [accounts(2010, 10)], 'This file has one year of accounts for Acme, 2010-11, with revenue of ₹10 lakh and a profit of ₹1 lakh.'],
     ['one year with a loss', [accounts(2010, 10, { profit: -2 })], 'This file has one year of accounts for Acme, 2010-11, with revenue of ₹10 lakh and a loss of ₹2 lakh.'],
     ['no accounts', [{ id: 'D', form: 'Director joined', filed: '2010-05-01', name: 'N' }], 'We found no accounts for Acme in this file.'],
-    ['several missing years', [accounts(2010, 10), accounts(2013, 20)], 'Acme grew from ₹10 lakh in revenue in 2010-11 to ₹20 lakh in 2013-14, with no losses in the accounts we found. Accounts for two years are missing.'],
+    ['several missing years', [accounts(2010, 10), accounts(2013, 20)], 'Acme grew from ₹10 lakh in revenue in 2010-11 to ₹20 lakh in 2013-14, with no losses in the accounts we found. Accounts for two years aren\'t in this file.'],
     ['one corrected unit', [accounts(2010, 500), accounts(2011, 5), accounts(2012, 600)], "Acme grew from ₹5 crore in revenue in 2010-11 to ₹6 crore in 2012-13, with no losses in the accounts we found. We corrected the unit on one year's accounts."],
     ['several corrected units', [accounts(2010, 500), accounts(2011, 5), accounts(2012, 550), accounts(2013, 560), accounts(2014, 5), accounts(2015, 600)], 'Acme grew from ₹5 crore in revenue in 2010-11 to ₹6 crore in 2015-16, with no losses in the accounts we found. We corrected the unit on accounts for two years.'],
     ['an unreadable year', [accounts(2010, 10), accounts(2011, 'x'), accounts(2012, 20)], "Acme grew from ₹10 lakh in revenue in 2010-11 to ₹20 lakh in 2012-13, with no losses in the accounts we found. One year's accounts can't be read."],
@@ -131,7 +131,7 @@ describe('rules for every text', () => {
       expect(s.questions.length).toBeLessThanOrEqual(6)
       expect(s.questions.every((q) => ids.has(q.findingId))).toBe(true)
       expect(s.findings).toHaveLength(file.findings.length)
-      expect(s.years.every((y) => y.sentences.length >= 1 && y.sentences.length <= 3)).toBe(true)
+      expect(s.years.every((y) => y.sentences.length >= 1 && y.sentences.length <= 4)).toBe(true)
     }
   })
   it('gives the same story each time and changes nothing', () => {
@@ -211,7 +211,7 @@ describe('wording', () => {
     ])
   })
   it('introduces events', () => {
-    expect(story(sample).years[2]?.sentences[2]?.text).toBe('Also filed this year: 15,000 shares allotted, raising ₹45 lakh (15 Feb 2019).')
+    expect(story(sample).years[2]?.sentences[2]?.text).toBe('Also filed this year: 15,000 shares allotted, raising ₹45 lakh (filing dated 15 Feb 2019).')
   })
   it('joins years in a row', () => {
     expect(finding(story(sample), 'missing-returns').found.text).toContain('none for 2018-19 to 2021-22, and 2023-24.')
@@ -249,7 +249,7 @@ describe('the rest of the sample story', () => {
   it('lists the events of a missing year', () => {
     const year = on.years.find((y) => y.year === '2020-21')!
     expect(year.sentences[0]?.text).toBe('No accounts were found for this year.')
-    expect(year.sentences[1]?.text).toContain('Arvind Rao left as a director (2 Dec 2020)')
+    expect(year.sentences[1]?.text).toContain('Arvind Rao left as a director (filing dated 2 Dec 2020)')
     expect(year.sentences[1]?.sources.map((s) => s.id)).toEqual(['S1130', 'S1131'])
   })
   it('has text for both positions of each switch, and shows the current one', () => {

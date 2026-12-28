@@ -379,7 +379,9 @@ export interface YearStory {
   title: string
   /** The year's events in a few words, for the closed row. At most two, then "and 3 more". */
   events: StoryText[]
-  /** One to three sentences. */
+  /** "5 shareholders", for the closed row. Null when the year has no annual return that says. */
+  shareholders: string | null
+  /** One to four sentences. */
   sentences: StoryText[]
 }
 
@@ -409,8 +411,12 @@ export interface Question extends StoryText {
 
 export interface Story {
   headline: StoryText
+  /** Goes to the finding about the first year with a corrected or doubtful unit. Null when there is none. */
+  headlineLink: { text: string; findingId: string } | null
   keyNumbers: KeyNumber[]
   years: YearStory[]
+  /** The directors on record. Null when no dated filing names one. */
+  directors: StoryText | null
   unplacedEvents: StoryText[]
   findings: FindingStory[]
   /** Null when no figure is corrected or doubtful. */
@@ -431,7 +437,7 @@ export interface ChartBar {
   below: boolean
   /** "₹18.4 lakh", "Loss ₹3.1 lakh" or "No accounts". */
   valueText: string
-  /** "Our reading", "Filed as 8.91 lakhs" and so on. */
+  /** "Our reading", "Filed as 8.91 lakh" and so on. */
   notes: string[]
   sources: FilingRef[]
 }

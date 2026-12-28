@@ -67,8 +67,10 @@ export function narrate(file: LoadedFile, data: DecidedData): Story {
   const context = buildContext(file, data)
   return {
     headline: writeHeadline(context),
+    headlineLink: linkHeadline(context),
     keyNumbers: writeKeyNumbers(context),
     years: data.years.map((year, index) => writeYear(year, index, context)),
+    directors: writeDirectors(context, file.filings),
     unplacedEvents: [
       ...data.events.filter((event) => event.outsideAccountsYears).map(writeOutside),
       ...data.unplacedEvents.map((event) => writeUnplaced(event, context)),
@@ -192,7 +194,7 @@ function headlineProblems(context: Context): StoryText | null {
   const parts: string[] = []
   const accountsOf = (count: number, one: string, many: string) =>
     count === 1 ? `one year's accounts ${one}` : `accounts for ${inWords(count)} years ${many}`
-  if (missing.length > 0) parts.push(accountsOf(missing.length, 'are missing', 'are missing'))
+  if (missing.length > 0) parts.push(accountsOf(missing.length, "aren't in this file", "aren't in this file"))
   if (unreadable.length > 0) parts.push(accountsOf(unreadable.length, "can't be read", "can't be read"))
   if (corrected.length > 0) {
     const count = corrected.length
@@ -217,6 +219,21 @@ function headlineProblems(context: Context): StoryText | null {
     ...[...corrected, ...doubtful].flatMap((year) => [year.revenue, year.profit]),
   ]
   return say(`${capitalise(clauses(parts))}.`, sources)
+}
+
+function linkHeadline({ data, findings }: Context): Story['headlineLink'] {
+  const finding = findings.find((f) => f.type === 'suspicious-unit') ?? findings.find((f) => f.type === 'unchecked-unit')
+  if (!finding) return null
+  const year = finding.financialYears[0] ?? ''
+  const entry = data.years.find((y) => y.year === year)
+  const isCorrected = (entry?.revenue ?? entry?.profit)?.marks.includes('our-reading')
+  const text =
+    finding.type === 'unchecked-unit'
+      ? `See why we can't check the ${listOf(finding.financialYears)} figures`
+      : isCorrected
+        ? `See why we corrected the ${year} unit`
+        : `See why the ${year} figures look wrong`
+  return { text, findingId: finding.id }
 }
 
 /** Drops "Private Limited", "Pvt Ltd" or "Limited" from the end of a name. */
@@ -275,9 +292,12 @@ function writeYear(entry: YearEntry, index: number, context: Context): YearStory
     const change = writeChange(entry, context.data.years[index - 1], context)
     if (change) sentences.push(change)
   }
+  const { shareholders } = entry
+  const holders = shareholders ? counted(shareholders.count, 'shareholder') : null
+  if (holders !== null) sentences.push(say(`The annual return for this year lists ${holders}.`, [shareholders]))
   const events = writeEvents(entry.year, context)
   if (events) sentences.push(events)
-  return { year: entry.year, title: yearTitle(entry, index, context), events: writeBriefEvents(entry.year, context), sentences }
+  return { year: entry.year, title: yearTitle(entry, index, context), events: writeBriefEvents(entry.year, context), shareholders: holders, sentences }
 }
 
 /** Says what stands out most about a year. The first rule that applies wins. */
@@ -383,7 +403,9 @@ function writeChange(entry: YearEntry, previous: YearEntry | undefined, context:
   if (percent !== null) {
     const before = previous?.revenue
     const basis = before?.marks.includes('our-reading')
-      ? `, using our corrected ${previous?.year} figure`
+      ? entry.revenue?.marks.includes('our-reading')
+        ? ''
+        : `, using our corrected ${previous?.year} figure`
       : before?.marks.includes('looks-wrong')
         ? `, but the ${previous?.year} figure looks wrong`
         : before?.marks.includes('replaced-later')
@@ -399,7 +421,7 @@ function writeChange(entry: YearEntry, previous: YearEntry | undefined, context:
       percent === 0
         ? 'Revenue was the same as the year before'
         : `Revenue ${percent > 0 ? 'rose' : 'fell'} ${percentSize(percent)} from the year before`
-    const text = `${change}${basis}.`
+    const text = `${change}${ownBasis(entry, before)}${basis}.`
     return { ...say(text, [entry.revenue, before]), marks: [...marks] }
   }
   const own = [entry.revenue]
@@ -424,10 +446,18 @@ function writeChange(entry: YearEntry, previous: YearEntry | undefined, context:
   }
 }
 
+/** Says when this year's own figure is corrected or doubtful. */
+function ownBasis({ revenue }: YearEntry, before: Figure | null | undefined): string {
+  if (revenue?.marks.includes('our-reading')) {
+    return before?.marks.includes('our-reading') ? ', using our corrected figures for both years' : ', using our corrected figure'
+  }
+  return revenue?.marks.includes('looks-wrong') ? ", but this year's figure looks wrong" : ''
+}
+
 function writeEvents(year: string, { data }: Context): StoryText | null {
   const filings = data.events.filter((event) => event.year === year).map((event) => event.filing)
   if (filings.length === 0) return null
-  const listed = filings.slice(0, MAX_LISTED).map((f) => `${describe(f)} (${dateOf(f.filed.iso)})`)
+  const listed = filings.slice(0, MAX_LISTED).map((f) => `${describe(f)} (filing dated ${dateOf(f.filed.iso)})`)
   const more = filings.length - listed.length
   if (more > 0) listed.push(`and ${formatCount(more)} more`)
   return say(`Also filed this year: ${listed.join('; ')}.`, filings)
@@ -509,6 +539,20 @@ function describe(filing: Filing): string {
   }
 }
 
+/** Who the dated director filings leave on record. */
+function writeDirectors({ data }: Context, filings: readonly Filing[]): StoryText | null {
+  const { names, lastFiling, mayBeIncomplete, undated } = data.totals.directors
+  if (!lastFiling) return null
+  const kinds: Filing['kind'][] = ['incorporation', 'director-joined', 'director-left']
+  const used = filings.filter((f) => kinds.includes(f.kind) && f.filed.iso !== null)
+  const people = names.length === 0 ? 'No directors we can name' : shorten(names)
+  const notes = [
+    mayBeIncomplete ? ' There may be others, as no dated incorporation filing names the first directors.' : '',
+    undated.length > 0 ? ` This leaves out ${countedWord(undated.length, 'director filing')} with no readable date.` : '',
+  ]
+  return say(`${people}, going by filings up to the one dated ${dateOf(lastFiling.date)}.${notes.join('')}`, [...used, ...undated])
+}
+
 /** An event dated before the first or after the last accounts year, so no year entry lists it. */
 function writeOutside({ filing }: StoryEvent): StoryText {
   const what = capitalise(describe(filing))
@@ -529,7 +573,7 @@ function writeUnplaced({ filing, reason }: UnplacedEvent, context: Context): Sto
     (f): f is FindingOf<'loan-order'> => f.type === 'loan-order' && f.facts.repaid.position === filing.position,
   )
   const registered = order
-    ? `, but the loan's registration is dated later, ${dateOf(order.facts.registered.date)}`
+    ? `, but a loan of the same amount from the same lender was registered in a later filing, dated ${dateOf(order.facts.registered.date)}. They may be the same loan`
     : ''
   return say(
     `${what}. This filing is dated ${dateOf(filing.filed.iso)}${registered}. The order is unclear, so we haven't put it in a year.`,
@@ -632,7 +676,7 @@ function findingText(finding: Finding, context: Context): FindingText {
           `An annual return is a yearly form that includes the number of shareholders. The file has none for ${listYears(financialYears)}.${unknownYearNote(yearUnknown)}`,
           [...sources, ...yearUnknown],
         ),
-        did: say(`We left the number of shareholders blank for ${financialYears.length === 1 ? 'that year' : 'those years'}.`, sources),
+        did: say(`We show no number of shareholders for ${financialYears.length === 1 ? 'that year' : 'those years'}.`, sources),
       }
     }
     case 'return-not-due': {
@@ -675,7 +719,10 @@ function findingText(finding: Finding, context: Context): FindingText {
       const verb = form === 'accounts' ? 'look' : 'looks'
       const they = form === 'accounts' ? 'they' : 'it'
       return {
-        title: `The ${name} ${verb} late`,
+        title:
+          months !== null
+            ? `The ${name} came after the usual date, in a year with extra time`
+            : `The ${name} ${verb} late`,
         found: tell(
           `The ${name} ${form === 'accounts' ? 'were' : 'was'} filed on ${dateOf(filed)}. That is ${counted(days, 'day')} after the usual date, ${dateOf(usualDate)}.`,
         ),
@@ -858,9 +905,9 @@ function loanText(finding: FindingOf<'loan-order'>): FindingText {
       : ` In the file, the repayment is listed ${place}. ${allLater ? 'That hints that its date may be wrong, but it is not proof.' : "That doesn't tell us which date is right."}`
   const sources = [repaid, registered, ...next]
   return {
-    title: 'A loan repaid before it was registered',
+    title: 'A loan repayment dated before the loan',
     found: say(
-      `The repayment of ${formatMoney(rupees)} to ${lender} was filed on ${dateOf(repaid.date)}. A loan of the same amount from the same lender was registered later, in a filing dated ${dateOf(registered.date)}.${hint}`,
+      `The repayment of ${formatMoney(rupees)} to ${lender} was filed on ${dateOf(repaid.date)}. A loan of the same amount from the same lender was registered later, in a filing dated ${dateOf(registered.date)}. They may be the same loan.${hint}`,
       sources,
     ),
     did: say('We treat the repayment date as unclear and leave it out of every year.', [repaid]),
@@ -970,7 +1017,7 @@ function writeCantTell(context: Context): StoryText[] {
   }
   const units = all('suspicious-unit')
   if (units.length > 0) {
-    points.push(say(`Which unit was meant in the ${listYears(units.flatMap((f) => f.financialYears))} accounts. Only the company can confirm it.`, units.flatMap((f) => f.filings)))
+    points.push(say(`Which unit was meant in the ${listYears(units.flatMap((f) => f.financialYears))} accounts. The original ${units.length === 1 ? 'filing' : 'filings'} or the company could confirm it.`, units.flatMap((f) => f.filings)))
   }
   const unchecked = all('unchecked-unit')
   if (unchecked.length > 0) {
@@ -989,7 +1036,7 @@ function writeCantTell(context: Context): StoryText[] {
   const loans = all('loan-order')
   if (loans.length > 0) {
     const lenders = [...new Set(loans.map((f) => f.facts.lender))]
-    points.push(say(`When the ${loans.length === 1 ? 'loan' : 'loans'} from ${listOf(lenders.slice(0, MAX_LISTED))} ${loans.length === 1 ? 'was' : 'were'} repaid. The filed dates don't fit together.`, loans.flatMap((f) => f.filings)))
+    points.push(say(`Whether the filings about ${shorten(lenders)} are for the same loan, and when it was repaid. One repayment is dated before the loan it matches.`, loans.flatMap((f) => f.filings)))
   }
   const returns = all('missing-returns')[0]
   if (returns) {
@@ -1065,14 +1112,14 @@ function questionFor(finding: Finding, context: Context): StoryText | null {
       return ask(`Which filing does the ID ${filings[0]?.id} belong to?`)
     case 'loan-order': {
       const { rupees, lender, repaid } = finding.facts
-      return ask(`When was the ${formatMoney(rupees)} loan from ${lender} repaid, and is ${dateOf(repaid.date)} the right filing date?`)
+      return ask(`Were there two loans of ${formatMoney(rupees)} from ${lender}, or one? If one, is ${dateOf(repaid.date)} the right date for the repayment filing?`)
     }
     case 'revised-accounts':
       return ask(`What changed between the versions of the ${years} accounts, and which one is final?`)
     case 'missing-returns':
       return ask(`Were annual returns filed for ${years}?`, sourcesForGaps(financialYears, context))
     case 'late':
-      return ask(`When was the ${years} AGM held, and was the ${finding.facts.form === 'accounts' ? 'accounts filing' : 'annual return'} in time?`)
+      return ask(`When was the yearly shareholders' meeting (AGM) for ${years} held, and was the ${finding.facts.form === 'accounts' ? 'accounts filing' : 'annual return'} in time?`)
     case 'unknown-form':
       return ask(`What is the form called ${quote(finding.facts.forms[0]?.form ?? '')}?`)
     default:
@@ -1153,6 +1200,12 @@ function profitPhrase(profit: Figure, withMark = false): string {
 function profitWas(profit: Figure): string {
   if (profit.rupees === 0) return 'the company broke even'
   return profit.rupees < 0 ? `the loss was ${formatMoney(-profit.rupees)}` : `profit was ${money(profit)}`
+}
+
+/** "lakh" for a filed "lakhs". A unit we don't know stays as filed. */
+export function unitName(filedUnit: string): string {
+  const unit = readUnit(filedUnit)
+  return unit === null ? filedUnit : UNIT_NAMES[unit]
 }
 
 function filedUnitName(figure: Figure): string {

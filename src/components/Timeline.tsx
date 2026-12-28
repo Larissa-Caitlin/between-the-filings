@@ -31,7 +31,7 @@ export function Timeline({ story, years, showsAll, onShowAll, charts, sources, o
           <h3>
             <Words text={year.title} />
           </h3>
-          <YearFigures revenue={barOf(charts.revenue, year)} profit={barOf(charts.profit, year)} />
+          <YearFigures revenue={barOf(charts.revenue, year)} profit={barOf(charts.profit, year)} shareholders={year.shareholders} />
           {year.events.length > 0 && (
             <span className="year-events">
               {year.events.map((event, place) => (
@@ -80,6 +80,12 @@ export function Timeline({ story, years, showsAll, onShowAll, charts, sources, o
           </div>
         </section>
       )}
+      {story.directors && (
+        <section aria-labelledby="directors">
+          <h2 id="directors">{pageText.directors}</h2>
+          <Sentences texts={[story.directors]} sources={sources} />
+        </section>
+      )}
       {story.unplacedEvents.length > 0 && (
         <section className={outlined === 'unplaced' ? 'unplaced outlined' : 'unplaced'} aria-labelledby="unplaced">
           <h2 id="unplaced" tabIndex={-1}>
@@ -97,11 +103,17 @@ function barOf(chart: Chart, { year }: YearStory): ChartBar | undefined {
   return chart.bars.find((bar) => bar.year === year)
 }
 
-/** The year's two figures, with any mark. A year with no figures says so in its title. */
-function YearFigures({ revenue, profit }: { revenue: ChartBar | undefined; profit: ChartBar | undefined }) {
+interface FiguresProps {
+  revenue: ChartBar | undefined
+  profit: ChartBar | undefined
+  shareholders: string | null
+}
+
+/** The year's figures, with any mark. A year with no accounts says so in its title. */
+function YearFigures({ revenue, profit, shareholders }: FiguresProps) {
   const hasRevenue = revenue && revenue.sources.length > 0
   const hasProfit = profit && profit.sources.length > 0
-  if (!hasRevenue && !hasProfit) return null
+  if (!hasRevenue && !hasProfit && shareholders === null) return null
   const main = hasRevenue ? revenue : profit
   return (
     <span className="year-figures">
@@ -112,6 +124,7 @@ function YearFigures({ revenue, profit }: { revenue: ChartBar | undefined; profi
       )}
       {hasProfit && <span className={profit.below ? 'loss-text' : undefined}>{profit.valueText}</span>}
       {main?.notes[0] && <span className={`mark ${main.tone}`}>{main.notes[0]}</span>}
+      {shareholders !== null && <span>{shareholders}</span>}
     </span>
   )
 }

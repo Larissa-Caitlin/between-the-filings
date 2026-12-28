@@ -19,6 +19,7 @@ export {
   samples,
   shownAsFiled,
   skippedNotice,
+  tabTitle,
 } from './labels'
 export { checkFileSize } from './parse'
 export { createSourceReader } from './sources'

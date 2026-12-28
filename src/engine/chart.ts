@@ -1,6 +1,6 @@
 // Works out the size and place of every bar, so the components don't have to.
 import { formatFiled, formatMoney } from '../format'
-import { BREAK_EVEN } from './narrate'
+import { BREAK_EVEN, unitName } from './narrate'
 import type { Chart, ChartBar, DecidedData, Figure, YearEntry } from './types'
 
 /** More years than this can't stand side by side and stay readable. */
@@ -61,7 +61,7 @@ function notesFor({ marks, filedValue, filedUnit }: Figure): string[] {
   if (marks.includes('our-reading')) notes.push('Our reading')
   if (marks.includes('looks-wrong')) notes.push('Looks wrong')
   if (marks.includes('unchecked')) notes.push("Can't check the unit")
-  if (notes.length > 0 && filedUnit !== null) notes.push(`Filed as ${formatFiled(filedValue, filedUnit)}`)
+  if (notes.length > 0 && filedUnit !== null) notes.push(`Filed as ${formatFiled(filedValue, unitName(filedUnit))}`)
   if (marks.includes('revised')) notes.push('Latest version')
   if (marks.includes('replaced-later')) notes.push('Replaced later')
   if (marks.includes('listed-last')) notes.push('Listed last')

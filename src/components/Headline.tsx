@@ -24,6 +24,7 @@ export function Headline({ file, story, sources, findingsLink, skipped }: Props)
           {pageText.anotherFile}
         </a>
       </header>
+      <p className="about">{pageText.about}</p>
       {skipped && (
         <p className="skipped">
           {skipped.text} <FindingLink findingId={skipped.findingId}>{skipped.link}</FindingLink>
@@ -35,6 +36,11 @@ export function Headline({ file, story, sources, findingsLink, skipped }: Props)
             <h1 tabIndex={-1}>
               <Words text={story.headline.text} />
             </h1>
+            {story.headlineLink && (
+              <p>
+                <FindingLink findingId={story.headlineLink.findingId}>{story.headlineLink.text}</FindingLink>
+              </p>
+            )}
             <SourceDetails refs={story.headline.sources} sources={sources} />
           </div>
           <div className="key-numbers">

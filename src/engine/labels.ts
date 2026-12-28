@@ -35,6 +35,8 @@ export const pageText = {
   staysHere: 'Your file stays in your browser. Nothing is uploaded.',
   samples: 'Or try a sample',
   noCompany: 'No company name in the file',
+  about: "This page explains a company's MCA filings, the records it sends to India's Ministry of Corporate Affairs.",
+  directors: 'Directors on record',
   revenueChart: 'Revenue by year',
   profitChart: 'Profit by year',
   profitScale: 'Drawn on a different scale from revenue.',
@@ -114,6 +116,15 @@ export function skippedNotice({ findings, filings }: LoadedFile): SkippedNotice 
     parts.push(`We couldn't use the figures in ${formatCount(noFigures.length)} accounts ${one ? 'filing' : 'filings'}, so ${one ? 'its' : 'their'} revenue and profit aren't in the story.`)
   }
   return { text: parts.join(' '), link: all.length === 1 ? 'See which one' : 'See which ones', findingId: first.id }
+}
+
+/** The name of the browser tab. A very long company name is cut short. */
+export function tabTitle(company: string | null): string {
+  const name = company?.trim().replace(/\s+/g, ' ') ?? ''
+  const site = 'Company filings story'
+  if (name === '') return site
+  const letters = Array.from(name.slice(0, 200))
+  return `${letters.length > 80 ? `${letters.slice(0, 80).join('')}…` : name} | ${site}`
 }
 
 /** Tells screen readers that a new file is on the page. */

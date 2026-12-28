@@ -26,6 +26,7 @@ import {
   samples,
   shownAsFiled,
   skippedNotice,
+  tabTitle,
   tellStory,
 } from './engine'
 import type { ChangeMessage, LoadedFile, LoadError, SwitchChoices } from './engine'
@@ -82,6 +83,11 @@ export function App() {
   }, [])
 
   useOpenEverythingToPrint()
+
+  const company = state.status === 'ready' ? state.file.company : null
+  useEffect(() => {
+    document.title = tabTitle(company)
+  }, [company])
 
   return (
     <main className="page">

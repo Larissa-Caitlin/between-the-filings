@@ -20,12 +20,13 @@ export function SourceDetails({ refs, sources }: Props) {
 
 /** What each filing says: the filed value, unit, ID and date. */
 export function SourcePanel({ refs, sources }: Props) {
-  const { shown, more } = limitList(refs)
+  const { shown, more } = limitList(sources.order(refs))
   return (
     <div className="panel">
       {sources.read(shown).map((filing) => (
         <section key={filing.position} className="filing">
-          <h4>{filing.title}</h4>
+          {/* Not a heading, as it opens under headings of different levels. */}
+          <p className="filing-title">{filing.title}</p>
           <dl>
             {filing.rows.map((row) => (
               <div key={row.label}>

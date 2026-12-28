@@ -165,6 +165,11 @@ h1:focus {
   margin: -12px 0;
 }
 
+.about {
+  margin-top: 16px;
+  color: var(--quiet);
+}
+
 .skipped {
   padding: 8px 16px;
   background: var(--reading-tint);
@@ -306,8 +311,9 @@ summary::-webkit-details-marker {
   border-top: 1px solid var(--line);
 }
 
-.filing h4 {
+.filing-title {
   margin-bottom: 8px;
+  font-weight: 500;
   font-size: 1rem;
 }
 

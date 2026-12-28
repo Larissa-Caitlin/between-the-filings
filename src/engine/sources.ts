@@ -1,12 +1,15 @@
 // Says what each filing gave: the filed value, unit, ID and date.
 import { formatCount, formatDate, formatFiled, formatMoney } from '../format'
 import { BREAK_EVEN, UNIT_NAMES, figuresByFiling } from './narrate'
+import { financialYearOf } from './decide'
 import { quote, readUnit } from './normalise'
 import type { DecidedData, Figure, FiledDate, Filing, FilingRef, FilingSource, LoadedFile, Money } from './types'
 
 export interface SourceReader {
   /** A short name for the button: "Source: A12" or "Based on 6 filings". */
   label: (refs: readonly FilingRef[]) => string
+  /** Financial year order. An event goes by its filed date. Records with no year come last. */
+  order: (refs: readonly FilingRef[]) => FilingRef[]
   /** What each filing says. */
   read: (refs: readonly FilingRef[]) => FilingSource[]
 }
@@ -15,10 +18,27 @@ export interface SourceReader {
 export function createSourceReader(file: LoadedFile, data: DecidedData): SourceReader {
   const filings = new Map(file.filings.map((filing) => [filing.position, filing]))
   const shown = figuresByFiling(data)
+  const place = (ref: FilingRef) => {
+    const filing = filings.get(ref.position)
+    const iso = filing?.filed.iso ?? null
+    return { year: filing?.financialYear?.startYear ?? (iso === null ? Infinity : financialYearOf(iso)), iso: iso ?? '~' }
+  }
+  const order = (refs: readonly FilingRef[]) =>
+    refs
+      .map((ref) => ({ ref, ...place(ref) }))
+      .sort((a, b) => (a.year === b.year ? 0 : a.year - b.year) || (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.ref.position - b.ref.position))
+      .map(({ ref }) => ref)
   return {
+    order,
     label: (refs) => {
       if (refs.length > 3) return `Based on ${formatCount(refs.length)} filings`
-      const names = refs.map((ref) => ref.id ?? `record ${ref.position}`)
+      // Records that share an ID are named once.
+      const counts = new Map<string, number>()
+      for (const ref of order(refs)) {
+        const name = ref.id ?? `record ${ref.position}`
+        counts.set(name, (counts.get(name) ?? 0) + 1)
+      }
+      const names = [...counts].map(([name, count]) => (count === 1 ? name : `${name} (${count} records)`))
       return `${names.length === 1 ? 'Source' : 'Sources'}: ${names.join(', ')}`
     },
     read: (refs) => refs.map((ref) => explain(ref, filings.get(ref.position), shown.get(ref.position))),
