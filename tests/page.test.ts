@@ -88,7 +88,7 @@ describe('charts for other files', () => {
     const { revenue, profit } = chartsFor(accounts(2010, 10), accounts(2011, 0, 0), accounts(2012, 20))
     expect(size(revenue, '2011-12')).toBe(0)
     expect(bar(revenue, '2011-12').valueText).toBe('₹0')
-    expect(bar(profit, '2011-12')).toMatchObject({ valueText: 'Profit ₹0', tone: 'normal' })
+    expect(bar(profit, '2011-12')).toMatchObject({ valueText: 'Break-even', tone: 'normal' })
   })
   it('nothing but zeros', () => {
     const { revenue } = chartsFor(accounts(2010, 0, 0))

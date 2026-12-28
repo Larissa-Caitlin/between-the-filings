@@ -1,5 +1,6 @@
 // Works out the size and place of every bar, so the components don't have to.
 import { formatFiled, formatMoney } from '../format'
+import { BREAK_EVEN } from './narrate'
 import type { Chart, ChartBar, DecidedData, Figure, YearEntry } from './types'
 
 /** More years than this can't stand side by side and stay readable. */
@@ -51,7 +52,7 @@ function buildChart(
 
 function toneOf({ marks, rupees }: Figure): ChartBar['tone'] {
   if (marks.includes('our-reading')) return 'our-reading'
-  if (marks.includes('looks-wrong')) return 'looks-wrong'
+  if (marks.includes('looks-wrong') || marks.includes('unchecked')) return 'looks-wrong'
   return rupees < 0 ? 'loss' : 'normal'
 }
 
@@ -59,9 +60,12 @@ function notesFor({ marks, filedValue, filedUnit }: Figure): string[] {
   const notes: string[] = []
   if (marks.includes('our-reading')) notes.push('Our reading')
   if (marks.includes('looks-wrong')) notes.push('Looks wrong')
+  if (marks.includes('unchecked')) notes.push("Can't check the unit")
   if (notes.length > 0 && filedUnit !== null) notes.push(`Filed as ${formatFiled(filedValue, filedUnit)}`)
   if (marks.includes('revised')) notes.push('Latest version')
   if (marks.includes('replaced-later')) notes.push('Replaced later')
+  if (marks.includes('listed-last')) notes.push('Listed last')
+  if (marks.includes('listed-earlier')) notes.push('Listed first')
   return notes
 }
 
@@ -70,5 +74,6 @@ function formatRevenue(rupees: number): string {
 }
 
 function formatProfit(rupees: number): string {
+  if (rupees === 0) return BREAK_EVEN
   return `${rupees < 0 ? 'Loss' : 'Profit'} ${formatMoney(Math.abs(rupees))}`
 }

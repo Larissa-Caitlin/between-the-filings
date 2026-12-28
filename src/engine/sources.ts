@@ -1,6 +1,6 @@
 // Says what each filing gave: the filed value, unit, ID and date.
 import { formatCount, formatDate, formatFiled, formatMoney } from '../format'
-import { UNIT_NAMES, figuresByFiling } from './narrate'
+import { BREAK_EVEN, UNIT_NAMES, figuresByFiling } from './narrate'
 import { quote, readUnit } from './normalise'
 import type { DecidedData, Figure, FiledDate, Filing, FilingRef, FilingSource, LoadedFile, Money } from './types'
 
@@ -77,13 +77,16 @@ function accountsFigure(money: Money, figure: Figure | null): string {
   const unit = filedUnit === null || filedUnit.trim() === '' ? 'with no unit' : known === null ? quote(filedUnit) : filedUnit
   const filed = `Filed as ${formatFiled(filedValue, unit)}`
   if (!figure) return `${filed}. We can't convert it.`
-  const amount = `shown as ${formatMoney(figure.rupees)}`
+  const amount = `shown as ${money.field === 'profit' && figure.rupees === 0 ? BREAK_EVEN.toLowerCase() : formatMoney(figure.rupees)}`
   if (figure.marks.includes('our-reading')) return `${filed}, ${amount}. We read it in ${UNIT_NAMES[figure.unit]}. This is our reading.`
+  if (figure.marks.includes('unchecked')) return `${filed}, ${amount}. We can't check its unit.`
   return figure.marks.includes('looks-wrong') ? `${filed}, ${amount}. It looks wrong.` : `${filed}, ${amount}`
 }
 
 function versionOf(figure: Figure | null): string | null {
   if (figure?.marks.includes('revised')) return 'The latest version'
+  if (figure?.marks.includes('listed-last')) return 'Listed last. Another version has the same date.'
+  if (figure?.marks.includes('listed-earlier')) return 'Listed earlier. Another version has the same date.'
   return figure?.marks.includes('replaced-later') ? 'An earlier version, replaced later' : null
 }
 

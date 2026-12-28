@@ -158,12 +158,18 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
   }
 
   const findings: Finding[] = []
+  // Every year we can compare with, in the unit we read it in.
+  const trusted: YearRevenue[] = []
   // The nearest earlier year we can trust, in the unit we read it in.
   let before: YearRevenue | undefined
+  const trust = (year: YearRevenue) => {
+    before = year
+    trusted.push(year)
+  }
   years.forEach(({ revenue, point }, index) => {
     const after = years[index + 1]?.point
     if (!before || !after) {
-      before = point
+      trust(point)
       return
     }
     const smaller = Math.min(before.rupees, after.rupees)
@@ -171,7 +177,7 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
     const tooLow = point.rupees * SUSPICIOUS_TIMES < smaller
     const tooHigh = point.rupees > larger * SUSPICIOUS_TIMES
     if (!tooLow && !tooHigh) {
-      before = point
+      trust(point)
       return
     }
 
@@ -197,9 +203,34 @@ function findSuspiciousUnits(accounts: ReadonlyMap<number, Filing[]>): Finding[]
       },
     })
     // A year that looks wrong and has no correction is never compared with.
-    if (suggestion) before = { ...point, rupees: suggestion.rupees }
+    if (suggestion) trust({ ...point, rupees: suggestion.rupees })
   })
-  return findings
+  return [...findings, ...findUncheckedUnits(trusted)]
+}
+
+/** The first and last years have one neighbour each. Far from it, nothing shows which of the two is right. */
+function findUncheckedUnits(years: readonly YearRevenue[]): Finding[] {
+  const [first, second] = years
+  const last = years.at(-1)
+  const beforeLast = years.at(-2)
+  if (!first || !second || !last || !beforeLast) return []
+  const isFar = (a: YearRevenue, b: YearRevenue) => {
+    const [smaller, larger] = [Math.abs(a.rupees), Math.abs(b.rupees)].sort((x, y) => x - y) as [number, number]
+    return smaller * SUSPICIOUS_TIMES < larger
+  }
+  const finding = (unchecked: YearRevenue[], neighbour: YearRevenue | null): Finding => ({
+    id: `unchecked-unit:${unchecked[0]?.year}`,
+    type: 'unchecked-unit',
+    group: 'cant-fix',
+    filings: unchecked.map(ref),
+    financialYears: unchecked.map(({ year }) => year),
+    facts: { years: unchecked, neighbour },
+  })
+  if (years.length === 2) return isFar(first, last) ? [finding([first, last], null)] : []
+  return [
+    ...(isFar(first, second) ? [finding([first], second)] : []),
+    ...(isFar(last, beforeLast) ? [finding([last], beforeLast)] : []),
+  ]
 }
 
 function findLoanOrder(distinct: readonly Filing[], inFileOrder: readonly Filing[]): Finding[] {
@@ -382,19 +413,9 @@ function findConflictingIds(groups: readonly Group[]): Finding[] {
 // Worth knowing
 
 function findOutOfOrder(inFileOrder: readonly Filing[]): Finding[] {
-  const involved: Filing[] = []
-  const records: (DatedRef & { listedAfter: DatedRef })[] = []
-  let latest: { filing: Filing; iso: string } | null = null
-  for (const filing of inFileOrder) {
-    const { iso } = filing.filed
-    if (iso === null) continue
-    if (latest && iso < latest.iso) {
-      involved.push(filing)
-      records.push({ ...datedRef(filing), listedAfter: datedRef(latest.filing) })
-    } else {
-      latest = { filing, iso }
-    }
-  }
+  const dated = inFileOrder.filter((filing) => filing.filed.iso !== null)
+  const inOrder = longestInOrder(dated.map((filing) => filing.filed.iso ?? ''))
+  const involved = dated.filter((_, index) => !inOrder.has(index))
   if (involved.length === 0) return []
   return [
     {
@@ -403,9 +424,29 @@ function findOutOfOrder(inFileOrder: readonly Filing[]): Finding[] {
       group: 'worth-knowing',
       filings: involved.map(ref),
       financialYears: yearsOf(involved),
-      facts: { records },
+      facts: { records: involved.map(datedRef) },
     },
   ]
+}
+
+/** The places of the most dates that are already in order. The rest are the fewest that explain a wrong order. */
+function longestInOrder(dates: readonly string[]): Set<number> {
+  // ends[n] is the place of the earliest date that can end a run of n + 1 dates.
+  const ends: number[] = []
+  const previous: (number | undefined)[] = []
+  dates.forEach((date, index) => {
+    let [low, high] = [0, ends.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if ((dates[ends[middle] ?? 0] ?? '') <= date) low = middle + 1
+      else high = middle
+    }
+    previous[index] = ends[low - 1]
+    ends[low] = index
+  })
+  const places = new Set<number>()
+  for (let index = ends.at(-1); index !== undefined; index = previous[index]) places.add(index)
+  return places
 }
 
 function findLate(
@@ -515,7 +556,7 @@ function contentKey(f: Filing): string {
   ])
 }
 
-/** Filings of one kind for each year, earliest first and undated last. */
+/** Filings of one kind for each year, earliest first and undated last. On the same date, a lone "Revised" one comes last. */
 export function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number, Filing[]> {
   const years = new Map<number, Filing[]>()
   for (const filing of filings) {
@@ -523,7 +564,12 @@ export function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number
     if (filing.kind === kind && year !== null) addTo(years, year, filing)
   }
   for (const versions of years.values()) {
-    versions.sort((a, b) => compareText(a.filed.iso ?? '~', b.filed.iso ?? '~') || a.position - b.position)
+    const isLast = (filing: Filing) => isOnlyRevised(filing, versions.filter((f) => f.filed.iso === filing.filed.iso))
+    const last = new Set(versions.filter(isLast))
+    versions.sort(
+      (a, b) =>
+        compareText(a.filed.iso ?? '~', b.filed.iso ?? '~') || Number(last.has(a)) - Number(last.has(b)) || a.position - b.position,
+    )
   }
   return years
 }
@@ -531,6 +577,26 @@ export function byYear(filings: readonly Filing[], kind: YearlyKind): Map<number
 /** The last dated version, or the last one listed if none has a date. */
 export function latestVersion(versions: readonly Filing[]): Filing | undefined {
   return versions.filter((f) => f.filed.iso !== null).at(-1) ?? versions.at(-1)
+}
+
+/** True for one marked "Revised" when no other filing with the same date is. */
+function isOnlyRevised(filing: { note: string | null }, sameDate: readonly { note: string | null }[]): boolean {
+  return isMarkedRevised(filing) && sameDate.length > 1 && sameDate.filter(isMarkedRevised).length === 1
+}
+
+/**
+ * How we know which version is newest. Takes versions in the order byYear gives.
+ * by-date: its date is the latest. by-note: several share that date, and only one is marked "Revised".
+ * latest-unclear: several share the newest date. all-unclear: the first one listed shares it too.
+ */
+export function versionOrder(
+  versions: readonly { date: string | null; note: string | null }[],
+): 'by-date' | 'by-note' | 'latest-unclear' | 'all-unclear' {
+  const latest = versions.filter(({ date }) => date !== null).at(-1)?.date ?? null
+  const tied = versions.filter(({ date }) => date === latest)
+  if (tied.length < 2) return 'by-date'
+  if (tied.some((version) => isOnlyRevised(version, tied))) return 'by-note'
+  return versions[0]?.date === latest ? 'all-unclear' : 'latest-unclear'
 }
 
 interface Loan {
@@ -645,8 +711,8 @@ function missingFigures(filing: Filing): MissingFigures | null {
   return filing.profit === null ? 'missing-profit' : null
 }
 
-function isMarkedRevised(filing: Filing): boolean {
-  return filing.note?.trim().toLowerCase() === 'revised'
+function isMarkedRevised({ note }: { note: string | null }): boolean {
+  return note?.trim().toLowerCase() === 'revised'
 }
 
 function ref(record: FilingRef): FilingRef {

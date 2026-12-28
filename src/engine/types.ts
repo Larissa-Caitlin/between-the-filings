@@ -191,6 +191,12 @@ export interface FindingFacts {
     suggestedUnit: Unit | null
     suggestedRupees: number | null
   }
+  /** The first or last year is far from its only neighbour, so nothing can confirm its unit. */
+  'unchecked-unit': {
+    /** One end year. Both, when the file has only two years to compare. */
+    years: YearRevenue[]
+    neighbour: YearRevenue | null
+  }
   'loan-order': {
     lender: string
     rupees: number
@@ -212,7 +218,8 @@ export interface FindingFacts {
   }
   'unknown-form': { forms: { form: string; filings: FilingRef[] }[] }
   'conflicting-id': { versions: (DatedRef & { form: string })[] }
-  'out-of-order': { records: (DatedRef & { listedAfter: DatedRef })[] }
+  /** The fewest records to take out so that the rest are in date order. */
+  'out-of-order': { records: DatedRef[] }
   late: {
     form: 'accounts' | 'annual-return'
     filed: string
@@ -257,9 +264,11 @@ export interface Switch {
  * our-reading: we read the figure in another unit.
  * looks-wrong: shown as filed, but the unit looks wrong.
  * revised: from the latest version, and an earlier one exists.
+ * unchecked: shown as filed, but nothing can confirm the unit.
  * replaced-later: from an earlier version, and a later one exists.
+ * listed-last, listed-earlier: versions with the same date, so we can't tell which is newer.
  */
-export type Mark = 'our-reading' | 'looks-wrong' | 'revised' | 'replaced-later'
+export type Mark = 'our-reading' | 'looks-wrong' | 'unchecked' | 'revised' | 'replaced-later' | 'listed-last' | 'listed-earlier'
 
 /** A figure to show, with what was filed next to it. */
 export interface Figure extends FilingRef {
@@ -452,7 +461,7 @@ export interface YearsOverview {
   showAll: string | null
 }
 
-/** Says that some records were left out. */
+/** Says that some records or accounts can't be read. */
 export interface SkippedNotice {
   text: string
   link: string

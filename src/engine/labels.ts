@@ -1,6 +1,7 @@
 // Fixed text for the page, names for the switches, and what a flipped switch changed.
 import { formatCount, formatDate, formatMoney } from '../format'
-import { UNIT_NAMES } from './narrate'
+import { versionOrder } from './detect'
+import { BREAK_EVEN, UNIT_NAMES } from './narrate'
 import { readUnit } from './normalise'
 import type {
   ChangeMessage,
@@ -88,17 +89,31 @@ export function foldYears({ years }: Story): YearsOverview {
   return { earlier: years.slice(0, -LATEST_YEARS), latest: years.slice(-LATEST_YEARS), showAll: `Show all ${formatCount(years.length)} years` }
 }
 
-/** For the top of the page, when some records were left out. */
-export function skippedNotice({ findings }: LoadedFile): SkippedNotice | null {
-  const skipped = findings.filter((finding) => finding.type === 'unreadable' && finding.facts.skipped)
-  const [first] = skipped
+/** Accounts with one of these problems have no figures we can place in a year. */
+const NO_FIGURES = new Set(['missing-unit', 'unknown-unit', 'amount-too-large', 'no-figures', 'invalid-financial-year'])
+
+/** For the top of the page, when some records were left out, or some accounts can't be read. */
+export function skippedNotice({ findings, filings }: LoadedFile): SkippedNotice | null {
+  const accounts = new Set(filings.filter((filing) => filing.kind === 'accounts').map((filing) => filing.position))
+  const unreadable = findings.filter((finding) => finding.type === 'unreadable')
+  const skipped = unreadable.filter((finding) => finding.facts.skipped)
+  const noFigures = unreadable.filter(
+    ({ facts, filings: [record] }) =>
+      !facts.skipped && accounts.has(record?.position ?? NaN) && facts.problems.some(({ code }) => NO_FIGURES.has(code)),
+  )
+  const all = [...skipped, ...noFigures]
+  const [first] = all
   if (!first) return null
-  const one = skipped.length === 1
-  return {
-    text: `We couldn't read ${formatCount(skipped.length)} ${one ? 'record' : 'records'} in this file, so ${one ? "it isn't" : "they aren't"} in the story.`,
-    link: one ? 'See which one' : 'See which ones',
-    findingId: first.id,
+  const parts: string[] = []
+  if (skipped.length > 0) {
+    const one = skipped.length === 1
+    parts.push(`We couldn't read ${formatCount(skipped.length)} ${one ? 'record' : 'records'} in this file, so ${one ? "it isn't" : "they aren't"} in the story.`)
   }
+  if (noFigures.length > 0) {
+    const one = noFigures.length === 1
+    parts.push(`We couldn't use the figures in ${formatCount(noFigures.length)} accounts ${one ? 'filing' : 'filings'}, so ${one ? 'its' : 'their'} revenue and profit aren't in the story.`)
+  }
+  return { text: parts.join(' '), link: all.length === 1 ? 'See which one' : 'See which ones', findingId: first.id }
 }
 
 /** Tells screen readers that a new file is on the page. */
@@ -149,8 +164,15 @@ export function labelSwitch(finding: Finding): SwitchLabel | null {
         off: `As filed: ${UNIT_NAMES[filed]}`,
       }
     }
-    case 'revised-accounts':
-      return { id: finding.id, title: `Version of the ${year} accounts`, on: 'Latest version', off: 'First version' }
+    case 'revised-accounts': {
+      const order = versionOrder(finding.facts.versions)
+      return {
+        id: finding.id,
+        title: `Version of the ${year} accounts`,
+        on: order === 'by-date' || order === 'by-note' ? 'Latest version' : 'Listed last',
+        off: order === 'all-unclear' ? 'Listed first' : 'First version',
+      }
+    }
     case 'loan-order': {
       const { date } = finding.facts.repaid
       return {
@@ -209,14 +231,19 @@ export function describeChange(
   if (places.length === 0) return { text: `The ${year} figures shown stay the same.`, year: null, places, goTo: null }
   const main = revenue
     ? `${year} revenue is now ${show(now.revenue, formatMoney)}.${profit ? ' Profit changed too.' : ''}`
-    : `${year} profit is now ${show(now.profit, (rupees) => (rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees)))}.`
+    : `${year} profit is now ${show(now.profit, showProfit)}.`
   return { text: main, year, places, goTo: 'See the chart' }
+}
+
+function showProfit(rupees: number): string {
+  if (rupees === 0) return BREAK_EVEN.toLowerCase()
+  return rupees < 0 ? `a loss of ${formatMoney(-rupees)}` : formatMoney(rupees)
 }
 
 /** A corrected or doubtful figure says so wherever it appears. */
 function show(figure: Figure | null, format: (rupees: number) => string): string {
   if (!figure) return 'not given'
   const { marks, rupees } = figure
-  const mark = marks.includes('our-reading') ? ' (our reading)' : marks.includes('looks-wrong') ? ' (looks wrong)' : ''
+  const mark = marks.includes('our-reading') ? ' (our reading)' : marks.includes('looks-wrong') ? ' (looks wrong)' : marks.includes('unchecked') ? " (can't be checked)" : ''
   return `${format(rupees)}${mark}`
 }

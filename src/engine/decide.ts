@@ -1,6 +1,6 @@
 // Applies judgement calls that readers can undo, and returns the data the page shows.
 // Pure: the same input always gives the same result, and the input is never changed.
-import { byYear, groupCopies, label, latestVersion } from './detect'
+import { byYear, groupCopies, label, latestVersion, versionOrder } from './detect'
 import { RUPEES_PER_UNIT, readFinancialYear, readUnit, toWholeRupees } from './normalise'
 import { readFormKind } from './parse'
 import type {
@@ -30,7 +30,7 @@ type FindingOf<T extends Finding['type']> = Extract<Finding, { type: T }>
 type Judgement = FindingOf<SwitchType>
 
 /** What to do with the unit of one filing, by position. */
-type UnitReadings = ReadonlyMap<number, { unit: Unit } | 'looks-wrong'>
+type UnitReadings = ReadonlyMap<number, { unit: Unit } | 'looks-wrong' | 'unchecked'>
 
 export function decide(
   filings: readonly Filing[],
@@ -121,8 +121,9 @@ function biggestGap(
 }
 
 function unitReadings(findings: readonly Finding[], off: ReadonlySet<string>): UnitReadings {
-  const readings = new Map<number, { unit: Unit } | 'looks-wrong'>()
+  const readings = new Map<number, { unit: Unit } | 'looks-wrong' | 'unchecked'>()
   for (const finding of findings) {
+    if (finding.type === 'unchecked-unit') for (const { position } of finding.filings) readings.set(position, 'unchecked')
     const position = finding.filings[0]?.position
     if (finding.type !== 'suspicious-unit' || position === undefined) continue
     const unit = finding.facts.suggestedUnit
@@ -162,8 +163,12 @@ function buildYears(
     const year = label(start)
     const versions = accounts.get(start) ?? []
     const latest = latestVersion(versions)
-    const versionMark = (filing: Filing): Mark | null =>
-      versions.length < 2 ? null : filing === latest ? 'revised' : 'replaced-later'
+    const order = versionOrder(versions.map((f) => ({ date: f.filed.iso, note: f.note })))
+    const versionMark = (filing: Filing): Mark | null => {
+      if (versions.length < 2) return null
+      if (order === 'by-date' || order === 'by-note' || filing.filed.iso !== latest?.filed.iso) return filing === latest ? 'revised' : 'replaced-later'
+      return filing === latest ? 'listed-last' : 'listed-earlier'
+    }
     const used = pickVersion(versions, !useFirstVersion.has(year))
     const { revenue, profit } = used ? readVersion(used, readings, versionMark(used)) : { revenue: null, profit: null }
     const wasFiled = used !== undefined || skippedYears.has(start)
@@ -196,13 +201,13 @@ function skippedAccountsYears(findings: readonly Finding[]): Set<number> {
 function readVersion(filing: Filing, readings: UnitReadings, versionMark: Mark | null): AccountsVersion {
   const reading = readings.get(filing.position)
   const marks: Mark[] = []
-  if (reading) marks.push(reading === 'looks-wrong' ? 'looks-wrong' : 'our-reading')
+  if (reading) marks.push(typeof reading === 'string' ? reading : 'our-reading')
   if (versionMark) marks.push(versionMark)
 
   const figure = (money: Money | null): Figure | null => {
     if (!money) return null
     const filedUnit = money.filedUnit === null ? null : readUnit(money.filedUnit)
-    const unit = reading && reading !== 'looks-wrong' ? reading.unit : filedUnit
+    const unit = typeof reading === 'object' ? reading.unit : filedUnit
     if (unit === null) return null
     const rupees = unit === filedUnit ? money.rupees : toWholeRupees(money.filedValue, RUPEES_PER_UNIT[unit])
     if (rupees === null || !Number.isSafeInteger(rupees)) return null

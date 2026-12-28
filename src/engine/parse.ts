@@ -20,7 +20,8 @@ const ERRORS: Record<ParseErrorCode, { message: string; nextStep: string }> = {
   },
   'no-usable-records': {
     message: "We couldn't read any of the records in this file.",
-    nextStep: 'Check that each record has at least an ID and a form type, then choose the file again.',
+    // Replaced by the real reasons. See explainSkipped.
+    nextStep: 'Correct the records, then choose the file again.',
   },
 }
 
@@ -75,7 +76,7 @@ export function parseFilings(text: string): ParseResult {
     }
   })
 
-  if (filings.length === 0) return fail('no-usable-records', skipped)
+  if (filings.length === 0) return { ...fail('no-usable-records', skipped), nextStep: explainSkipped(skipped) }
   return {
     ok: true,
     company: isText(data.company) ? data.company : null,
@@ -85,14 +86,27 @@ export function parseFilings(text: string): ParseResult {
   }
 }
 
-function fail(code: ParseErrorCode, skipped: SkippedRecord[] = []): ParseResult {
+function fail(code: ParseErrorCode, skipped: SkippedRecord[] = []): Extract<ParseResult, { ok: false }> {
   return { ok: false, code, ...ERRORS[code], skipped }
+}
+
+/** Says why no record could be used. Lists each different reason once, up to three. */
+function explainSkipped(skipped: readonly SkippedRecord[]): string {
+  const firstWith = new Map<string, SkippedRecord>()
+  for (const record of skipped) if (!firstWith.has(record.reason)) firstWith.set(record.reason, record)
+  const reasons = [...firstWith.values()]
+  const [only] = reasons
+  if (reasons.length === 1 && only) {
+    const where = skipped.length === 1 ? '' : 'The same problem is in every record. '
+    return `${only.reason} ${where}Correct this, then choose the file again.`
+  }
+  const listed = reasons.slice(0, 3).map(({ position, reason }) => `Record ${position}: ${reason}`)
+  return `${listed.join(' ')} ${reasons.length > 3 ? 'There are other problems too. ' : ''}Correct these, then choose the file again.`
 }
 
 /** Checks the size before the file is read. Null when it's fine. */
 export function checkFileSize(bytes: number): Extract<ParseResult, { ok: false }> | null {
-  const result = bytes > MAX_FILE_BYTES ? fail('too-large') : null
-  return result && !result.ok ? result : null
+  return bytes > MAX_FILE_BYTES ? fail('too-large') : null
 }
 
 function isTooLarge(text: string): boolean {

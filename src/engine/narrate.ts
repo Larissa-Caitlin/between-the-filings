@@ -2,8 +2,9 @@
 // It says what was filed. It never gives a cause.
 import { formatCount, formatDate, formatMoney, formatPercent } from '../format'
 import { financialYearOf } from './decide'
-import { label } from './detect'
+import { label, versionOrder } from './detect'
 import { quote, readUnit } from './normalise'
+import { readFormKind } from './parse'
 import type {
   ChartNote,
   DatedRef,
@@ -24,10 +25,13 @@ import type {
   StoryEvent,
   UnplacedEvent,
   YearEntry,
+  YearRevenue,
   YearStory,
 } from './types'
 
 export const UNIT_NAMES: Record<Unit, string> = { rupees: 'rupees', lakhs: 'lakh', crores: 'crore' }
+/** A profit of zero is neither a profit nor a loss. */
+export const BREAK_EVEN = 'Break-even'
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
 /** A change of up to this many percent reads as "about the same". */
@@ -35,6 +39,8 @@ const ABOUT_THE_SAME = 5
 /** ₹1 crore, ₹10 crore and ₹100 crore, in rupees. */
 const REVENUE_MILESTONES = [1_00_00_000, 10_00_00_000, 100_00_00_000]
 const MAX_LISTED = 6
+/** A shortened name with fewer letters than this isn't recognisable, so the full name stays. */
+const FEWEST_LETTERS = 3
 /** A closed year row lists this many events, then says how many more there are. */
 const MAX_BRIEF_EVENTS = 2
 const MAX_CANT_TELL = 5
@@ -124,12 +130,22 @@ function writeHeadline(context: Context): StoryText {
   const { data } = context
   const name = shortName(context.company)
   const withRevenue = data.years.flatMap(({ year, revenue, profit }) => (revenue ? [{ year, revenue, profit }] : []))
-  const first = withRevenue[0]
-  const last = withRevenue.at(-1)
+  // A year whose unit we can't check never decides whether revenue grew or fell.
+  const unchecked = new Set(findingsOf(context, 'unchecked-unit').flatMap((f) => f.financialYears))
+  const usable = withRevenue.filter(({ year }) => !unchecked.has(year))
+  const first = usable[0]
+  const last = usable.at(-1)
 
   if (data.years.length === 0) return say(`We found no accounts for ${midSentence(name)} in this file.`)
   const parts: StoryText[] = []
-  if (!first || !last) {
+  if (withRevenue.length > 1 && usable.length < 2) {
+    parts.push(
+      say(
+        `This file has revenue for ${midSentence(name)} in ${inWords(withRevenue.length)} years, but we can't say whether it grew or fell.`,
+        withRevenue.map(({ revenue }) => revenue),
+      ),
+    )
+  } else if (!first || !last) {
     parts.push(say(`We couldn't find a usable revenue figure in the accounts of ${midSentence(name)}.`, allAccounts(context)))
   } else if (first === last) {
     const profit = first.profit ? ` and ${profitPhrase(first.profit)}` : ''
@@ -191,8 +207,11 @@ function headlineProblems(context: Context): StoryText | null {
         : `the figures for ${inWords(doubtful.length)} years look wrong`,
     )
   }
+  const unchecked = findingsOf(context, 'unchecked-unit')
+  if (unchecked.length > 0) parts.push(`we can't check the ${listOf(unchecked.flatMap((f) => f.financialYears))} figures`)
   if (parts.length === 0) return null
   const sources = [
+    ...unchecked.flatMap((f) => f.filings),
     ...missing.flatMap((year) => context.nearestAccounts.get(year.year) ?? []),
     ...unreadable.flatMap((year) => refsForYear(year.year, context)),
     ...[...corrected, ...doubtful].flatMap((year) => [year.revenue, year.profit]),
@@ -203,7 +222,8 @@ function headlineProblems(context: Context): StoryText | null {
 /** Drops "Private Limited", "Pvt Ltd" or "Limited" from the end of a name. */
 function shortName(name: string): string {
   const short = name.replace(/[\s,]+(?:(?:private|pvt\.?|\(p\))\s+)?(?:limited|ltd\.?)$/i, '').trim()
-  return short === '' ? name : short
+  const letters = short.match(/\p{L}/gu)?.length ?? 0
+  return letters < FEWEST_LETTERS ? name : short
 }
 
 /** "This company" needs a small letter inside a sentence. A real name keeps its own. */
@@ -220,7 +240,8 @@ function writeKeyNumbers({ data }: Context): KeyNumber[] {
   const isLoss = latest?.profit ? latest.profit.rupees < 0 : false
   const missing = (figures: { revenue: Figure | null; profit: Figure | null } | null) =>
     figures ? say('Not given', [figures.revenue ?? figures.profit]) : say('No accounts')
-  const where = latest ? ` in ${latest.year}` : ''
+  const isUnchecked = (latest?.revenue ?? latest?.profit)?.marks.includes('unchecked')
+  const where = latest ? ` in ${latest.year}${isUnchecked ? ', unit not checked' : ''}` : ''
   return [
     {
       label: latest ? `Revenue${where}` : 'Latest revenue',
@@ -228,7 +249,7 @@ function writeKeyNumbers({ data }: Context): KeyNumber[] {
     },
     {
       label: latest ? `${isLoss ? 'Loss' : 'Profit'}${where}` : 'Latest profit',
-      ...(latest?.profit ? say(formatMoney(Math.abs(latest.profit.rupees)), [latest.profit]) : missing(latest)),
+      ...(latest?.profit ? say(latest.profit.rupees === 0 ? BREAK_EVEN : formatMoney(Math.abs(latest.profit.rupees)), [latest.profit]) : missing(latest)),
     },
     {
       label: lossYears.length === 1 ? 'Year with a loss' : 'Years with a loss',
@@ -266,11 +287,13 @@ function yearTitle(entry: YearEntry, index: number, { data }: Context): string {
   if (status === 'unreadable') return "Accounts we can't read"
   const marks = (revenue ?? profit)?.marks ?? []
   if (marks.includes('looks-wrong')) return 'Figures that look wrong'
+  if (marks.includes('unchecked')) return "Figures we can't check"
 
   const isProfit = profit !== null && profit.rupees > 0
   const earlier = data.years.slice(0, index)
-  // A figure that looks wrong can't tell us what came first.
-  const trusted = earlier.filter((year) => !(year.revenue ?? year.profit)?.marks.includes('looks-wrong'))
+  // A figure that looks wrong, or can't be checked, can't tell us what came first.
+  const isDoubtful = (mark: Mark) => mark === 'looks-wrong' || mark === 'unchecked'
+  const trusted = earlier.filter((year) => !(year.revenue ?? year.profit)?.marks.some(isDoubtful))
   const title = (): string => {
     if (index === 0) {
       const incorporated = data.events.some((e) => e.filing.kind === 'incorporation' && e.year === entry.year)
@@ -317,6 +340,7 @@ function revenueTrend(entry: YearEntry, previous: YearEntry | undefined, withSiz
   if (!withSize) return trend
   const before = previous?.revenue?.marks ?? []
   if (before.includes('looks-wrong')) return `${trend}, but the year before looks wrong`
+  if (before.includes('unchecked')) return `${trend}, but we can't check the year before`
   const own = entry.revenue?.marks ?? []
   return before.includes('our-reading') && !own.includes('our-reading') ? `${trend} (our reading)` : trend
 }
@@ -341,10 +365,14 @@ function writeFigures({ revenue, profit }: YearEntry): StoryText {
     ? `In the latest version of the accounts, ${figures}`
     : marks.includes('replaced-later')
       ? `In the first version of the accounts, which was replaced later, ${figures}`
-      : capitalise(figures)
+      : marks.includes('listed-last') || marks.includes('listed-earlier')
+        ? `In the version of the accounts listed ${marks.includes('listed-last') ? 'last' : 'first'}, ${figures}`
+        : capitalise(figures)
   const end = marks.includes('looks-wrong')
     ? ' as filed, but these figures look wrong'
-    : main && marks.includes('our-reading')
+    : marks.includes('unchecked')
+      ? " as filed, but we can't check the unit"
+      : main && marks.includes('our-reading')
       ? `, after we corrected the unit from ${filedUnitName(main)} to ${UNIT_NAMES[main.unit]}`
       : ''
   return say(`${start}${end}.`, [revenue, profit])
@@ -360,7 +388,13 @@ function writeChange(entry: YearEntry, previous: YearEntry | undefined, context:
         ? `, but the ${previous?.year} figure looks wrong`
         : before?.marks.includes('replaced-later')
           ? `, using a ${previous?.year} figure that was replaced later`
-          : ''
+          : before?.marks.includes('unchecked')
+            ? `, but we can't check the ${previous?.year} figure`
+            : before?.marks.includes('listed-last') || before?.marks.includes('listed-earlier')
+              ? `, using the ${previous?.year} version listed ${before.marks.includes('listed-last') ? 'last' : 'first'}`
+              : entry.revenue?.marks.includes('unchecked')
+                ? `, but we can't check the ${entry.year} figure`
+                : ''
     const change =
       percent === 0
         ? 'Revenue was the same as the year before'
@@ -573,6 +607,8 @@ function findingText(finding: Finding, context: Context): FindingText {
       return revisedText(finding, context)
     case 'suspicious-unit':
       return unitText(finding, context)
+    case 'unchecked-unit':
+      return uncheckedText(finding)
     case 'loan-order':
       return loanText(finding)
     case 'missing-accounts': {
@@ -628,7 +664,7 @@ function findingText(finding: Finding, context: Context): FindingText {
       return {
         title: count === 1 ? 'A filing listed out of date order' : 'Filings listed out of date order',
         found: tell(
-          `${capitalise(countedWord(count, 'record'))} ${count === 1 ? 'comes' : 'come'} after a record with a later date: ${listIds(filings)}.`,
+          `${capitalise(countedWord(count, 'record'))} ${count === 1 ? 'is' : 'are'} out of date order: ${listIds(filings)}. Without ${count === 1 ? 'it' : 'them'}, the rest are in order.`,
         ),
         did: tell('We sort by filed date, and keep each place in the original file.'),
       }
@@ -686,18 +722,46 @@ function revisedText(finding: FindingOf<'revised-accounts'>, { shown }: Context)
     return say(`${revenue} and ${profit}`, [version, figures?.revenue, figures?.profit])
   }
   const [a, b] = [show(first), show(latest)]
+  const order = versionOrder(versions)
+  if (order === 'latest-unclear' || order === 'all-unclear') {
+    const tied = versions.filter((v) => v.date === latest?.date)
+    const all = tied.length === 2 ? 'both' : 'all'
+    const sameId = tied.every((v) => v.id === latest?.id) ? ` and ${all} with the ID ${latest?.id}` : ''
+    const newer = tied.length === 2 ? 'newer' : 'newest'
+    const allTied = order === 'all-unclear'
+    const earlier = allTied ? '' : ` The first, ${filingDated(first)}, shows ${a.text}.`
+    const count = `Accounts for ${year} were filed ${times(versions.length)}`
+    const dates = allTied && tied.length === versions.length
+      ? `${count}, ${all} ${filingDated(latest)}${sameId}.`
+      : `${count}.${earlier} ${capitalise(inWords(tied.length))} are ${filingDated(latest)}${sameId}.`
+    return {
+      title: `${capitalise(inWords(versions.length))} versions of the ${year} accounts`,
+      found: {
+        ...say(
+          `${dates}${allTied ? ` The one listed first shows ${a.text}.` : ''} The one listed last shows ${b.text}. We can't tell which is ${newer}.`,
+          finding.filings,
+        ),
+        marks: uniqueMarks([...a.marks, ...b.marks]),
+      },
+      did: { ...say(`We can't tell which is ${newer}, so we show the one listed last in the file.`, [latest]), marks: ['listed-last'] },
+      off: allTied
+        ? { ...say('We show the one listed first in the file.', [first]), marks: ['listed-earlier'] }
+        : { ...say(`We show the first version, ${filingDated(first)}, which was replaced later.`, [first]), marks: ['replaced-later'] },
+    }
+  }
+  const byNote = order === 'by-note'
   return {
     title: `${capitalise(inWords(versions.length))} versions of the ${year} accounts`,
     found: {
       ...say(
         first === latest
           ? `Accounts for ${year} were filed more than once. The only version with a readable date, ${filingDated(first)}, shows ${a.text}.`
-          : `Accounts for ${year} were filed ${times(versions.length)}. The first, ${filingDated(first)}, shows ${a.text}. The latest, ${filingDated(latest)}, shows ${b.text}.`,
+          : `Accounts for ${year} were filed ${times(versions.length)}. The first, ${filingDated(first)}, shows ${a.text}. The latest, ${filingDated(latest)}, shows ${b.text}.${byNote ? ' The dates don\'t settle which is newer, but only that one is marked "Revised" in its note.' : ''}`,
         finding.filings,
       ),
       marks: uniqueMarks([...a.marks, ...b.marks]),
     },
-    did: { ...say(`We use the latest version, ${filingDated(latest)}.`, [latest]), marks: ['revised'] },
+    did: { ...say(byNote ? 'We use the one marked "Revised" as the latest, going by the note in that filing.' : `We use the latest version, ${filingDated(latest)}.`, [latest]), marks: ['revised'] },
     off: {
       ...say(`We show the first version, ${filingDated(first)}, which was replaced later.`, [first]),
       marks: ['replaced-later'],
@@ -758,6 +822,28 @@ function unitText(finding: FindingOf<'suspicious-unit'>, context: Context): Find
   }
 }
 
+/** The first or last year, far from the only year next to it. */
+function uncheckedText({ facts, filings }: FindingOf<'unchecked-unit'>): FindingText {
+  const { years, neighbour } = facts
+  const [first, second] = years
+  const amount = (year: YearRevenue | null | undefined) => `${formatMoney(year?.rupees ?? 0)} in ${year?.year}`
+  const refs = [...filings, neighbour]
+  return {
+    title: `We can't check the ${listOf(years.map(({ year }) => year))} figures`,
+    found: {
+      ...say(
+        `Revenue is ${amount(first)} and ${amount(neighbour ?? second)}. One is more than 20 times the other, so a unit may be wrong. There is no year on the other side to compare with.`,
+        refs,
+      ),
+      marks: ['unchecked'],
+    },
+    did: {
+      ...say(`We show the figures as filed, and don't use ${years.length === 1 ? 'that year' : 'those years'} to say whether revenue grew or fell.`, filings),
+      marks: ['unchecked'],
+    },
+  }
+}
+
 function loanText(finding: FindingOf<'loan-order'>): FindingText {
   const { lender, rupees, repaid, registered, listedBefore, listedAfter } = finding.facts
   const next = [listedBefore, listedAfter].filter((r) => r !== null).filter((r) => r.date !== null)
@@ -799,6 +885,16 @@ function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingTex
           ? 'The accounts give no revenue or profit figure.'
           : (message ?? ''),
   )
+  if (isDateOnly(facts)) {
+    const isMissing = facts.problems.some(({ code }) => code === 'missing-date')
+    const state = isMissing ? 'is missing' : "can't be read"
+    const figures = facts.form !== null && readFormKind(facts.form) === 'accounts' ? ', including its figures' : ''
+    return {
+      title: isMissing ? 'A filing with no date' : "A date we can't read",
+      found: say(`${place} ${reasons.filter(Boolean).join(' ')}`, filings),
+      did: say(`Only the date ${state}. We kept the rest of the record${figures}.`, filings),
+    }
+  }
   return {
     title: facts.skipped ? "A record we can't use" : 'A record with a gap',
     found: say(`${place} ${reasons.filter(Boolean).join(' ')}`, filings),
@@ -807,6 +903,11 @@ function unreadableText({ facts, filings }: FindingOf<'unreadable'>): FindingTex
       filings,
     ),
   }
+}
+
+/** True when everything in the record can be read except its filed date. */
+function isDateOnly({ skipped, problems }: FindingOf<'unreadable'>['facts']): boolean {
+  return !skipped && problems.every(({ code }) => code === 'missing-date' || code === 'invalid-date')
 }
 
 function unknownYearNote(refs: readonly FilingRef[]): string {
@@ -821,7 +922,9 @@ function writeChartNote(context: Context): ChartNote | null {
   const parts: string[] = []
   const corrected = yearsMarked(data.years, 'our-reading')
   const doubtful = yearsMarked(data.years, 'looks-wrong')
+  const unchecked = yearsMarked(data.years, 'unchecked')
   const replaced = yearsMarked(data.years, 'replaced-later')
+  const sameDate = data.years.filter((year) => (['listed-last', 'listed-earlier'] as const).some((mark) => yearsMarked([year], mark).length > 0))
   const names = (years: readonly YearEntry[]) => listYears(years.map((year) => year.year))
   if (corrected.length === 1) {
     const figure = corrected[0]?.revenue ?? corrected[0]?.profit
@@ -832,18 +935,22 @@ function writeChartNote(context: Context): ChartNote | null {
     parts.push(`the ${names(corrected)} figures use units we corrected`)
   }
   if (doubtful.length > 0) parts.push(`the ${names(doubtful)} figures are shown as filed and look wrong`)
+  if (unchecked.length > 0) parts.push(`we can't check the unit of the ${names(unchecked)} figures`)
+  if (sameDate.length > 0) parts.push(`the ${names(sameDate)} accounts have more than one version with the same date`)
   if (replaced.length > 0) {
     parts.push(`the ${names(replaced)} figures come from ${replaced.length === 1 ? 'a version that was' : 'versions that were'} replaced later`)
   }
   if (parts.length === 0) return null
-  const figure = [...corrected, ...doubtful].map((year) => year.revenue ?? year.profit)[0]
+  const figure = [...corrected, ...doubtful, ...unchecked].map((year) => year.revenue ?? year.profit)[0]
   const finding = figure
-    ? findingsOf(context, 'suspicious-unit').find((f) => f.filings[0]?.position === figure.position)
-    : findingsOf(context, 'revised-accounts').find((f) => f.financialYears[0] === replaced[0]?.year)
+    ? context.findings.find(
+        (f) => (f.type === 'suspicious-unit' || f.type === 'unchecked-unit') && f.filings.some((r) => r.position === figure.position),
+      )
+    : findingsOf(context, 'revised-accounts').find((f) => f.financialYears[0] === [...sameDate, ...replaced][0]?.year)
   return {
     ...say(
       `${capitalise(clauses(parts))}.`,
-      [...corrected, ...doubtful, ...replaced].flatMap((year) => [year.revenue, year.profit]),
+      [...corrected, ...doubtful, ...unchecked, ...sameDate, ...replaced].flatMap((year) => [year.revenue, year.profit]),
     ),
     findingId: finding?.id ?? null,
     canChange: data.switches.some((s) => s.id === finding?.id),
@@ -865,10 +972,19 @@ function writeCantTell(context: Context): StoryText[] {
   if (units.length > 0) {
     points.push(say(`Which unit was meant in the ${listYears(units.flatMap((f) => f.financialYears))} accounts. Only the company can confirm it.`, units.flatMap((f) => f.filings)))
   }
+  const unchecked = all('unchecked-unit')
+  if (unchecked.length > 0) {
+    points.push(say(`Whether the ${listYears(unchecked.flatMap((f) => f.financialYears))} accounts use the right unit. There aren't enough years beside them to compare.`, unchecked.flatMap((f) => f.filings)))
+  }
   const unreadable = all('unreadable')
-  if (unreadable.length > 0) {
-    const refs = unreadable.flatMap((f) => f.filings)
-    points.push(say(`Everything in ${listIds(refs)}. Part or all of ${refs.length === 1 ? 'that record' : 'those records'} is missing or can't be read.`, refs))
+  const refsOf = (findings: readonly Finding[]) => findings.flatMap((f) => f.filings)
+  const damaged = refsOf(unreadable.filter((f) => !isDateOnly(f.facts)))
+  if (damaged.length > 0) {
+    points.push(say(`Everything in ${listIds(damaged)}. Part or all of ${damaged.length === 1 ? 'that record' : 'those records'} is missing or can't be read.`, damaged))
+  }
+  const undated = refsOf(unreadable.filter((f) => isDateOnly(f.facts)))
+  if (undated.length > 0) {
+    points.push(say(`When ${listIds(undated)} ${undated.length === 1 ? 'was' : 'were'} filed. Only ${undated.length === 1 ? 'its date' : 'their dates'} can't be read.`, undated))
   }
   const loans = all('loan-order')
   if (loans.length > 0) {
@@ -896,6 +1012,7 @@ function writeCantTell(context: Context): StoryText[] {
 const QUESTION_ORDER: FindingType[] = [
   'missing-accounts',
   'suspicious-unit',
+  'unchecked-unit',
   'unreadable',
   'conflicting-id',
   'loan-order',
@@ -937,7 +1054,12 @@ function questionFor(finding: Finding, context: Context): StoryText | null {
           : `We read the ${years} figures in ${UNIT_NAMES[suggestedUnit]}, not ${filed} as filed. Is that right?`,
       )
     }
+    case 'unchecked-unit': {
+      const amounts = finding.facts.years.map(({ rupees, year }) => `${formatMoney(rupees)} in ${year}`)
+      return { ...ask(`Is revenue of ${listOf(amounts)} right, and in which unit was it filed?`), marks: ['unchecked'] }
+    }
     case 'unreadable':
+      if (isDateOnly(finding.facts)) return ask(`On what date was ${filings[0]?.id} filed?`)
       return ask(`Can you share a clear copy of ${filings[0]?.id ?? `record ${filings[0]?.position}`}?`)
     case 'conflicting-id':
       return ask(`Which filing does the ID ${filings[0]?.id} belong to?`)
@@ -1018,6 +1140,7 @@ function money(figure: Figure): string {
 /** For places where the sentence itself doesn't say the figure is corrected or doubtful. */
 function moneyWithMark(figure: Figure): string {
   if (figure.marks.includes('our-reading')) return `${money(figure)} (unit corrected)`
+  if (figure.marks.includes('unchecked')) return `${money(figure)} (can't be checked)`
   return figure.marks.includes('looks-wrong') ? `${money(figure)} (looks wrong)` : money(figure)
 }
 
@@ -1028,6 +1151,7 @@ function profitPhrase(profit: Figure, withMark = false): string {
 }
 
 function profitWas(profit: Figure): string {
+  if (profit.rupees === 0) return 'the company broke even'
   return profit.rupees < 0 ? `the loss was ${formatMoney(-profit.rupees)}` : `profit was ${money(profit)}`
 }
 

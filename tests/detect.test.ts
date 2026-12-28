@@ -48,7 +48,7 @@ describe('the sample file', () => {
       ['missing-accounts', 'cant-fix', '', '2020-21'],
       ['missing-returns', 'cant-fix', '', '2018-19 2019-20 2020-21 2021-22 2023-24'],
       ['return-not-due', 'worth-knowing', 'S1266', '2024-25'],
-      ['out-of-order', 'worth-knowing', 'S1130 S1131 S1190', ''],
+      ['out-of-order', 'worth-knowing', 'S1129 S1190', '2019-20'],
       ['late', 'worth-knowing', 'S1129', '2019-20'],
       ['short-first-year', 'worth-knowing', 'S1001', '2016-17'],
     ])
