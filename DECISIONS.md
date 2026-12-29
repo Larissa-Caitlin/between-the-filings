@@ -4,9 +4,21 @@ Judgement calls and the reasons for them go here.
 
 ## Page design
 
+### The first version
+
 There were two ideas for the first screen. Idea A put the headline and key numbers at the top, with the chart below at full width. Idea B put the headline and key numbers on the left, with the chart beside them on the right.
 
 I chose Idea A because each year gets enough room for its numbers and notes, so nothing gets squeezed. The year list uses rows, and the charts use columns on a laptop. On a phone the charts become compact rows, and you still just scroll down year by year.
+
+### The redesign
+
+The page now looks like a company's record file with notes in the margin. The 2023-24 choice is on the revenue chart, and selecting a year opens a panel with its story and its filings.
+
+There were two new mockups. A had columns with our reading as a note in the margin. B was a register, like an account book, with a row for each year and columns for "As filed" and "Our reading".
+
+I went with A because the bars show the growth right away, and the fixed year kind of pops out with the note right on top of it. With B I had to read across a whole table to get it, and the "Our reading" column is empty for every year except one, so it just looked half done.
+
+The filed value isn't struck through. A strike means "deleted" in accounts, and we didn't delete anything.
 
 ## The data
 
