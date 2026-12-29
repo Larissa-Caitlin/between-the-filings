@@ -86,14 +86,14 @@ export function Findings({ overview, choices, sources, onChoose, onReset, barFor
 }
 
 /** Goes to one finding, and opens it if it's closed. */
-export function FindingLink({ findingId, children }: { findingId: string; children: ReactNode }) {
+export function FindingLink({ findingId, label, children }: { findingId: string; label?: string; children: ReactNode }) {
   const id = `finding-${findingId}`
   const open = () => {
     const details = document.getElementById(id)?.closest('details')
     if (details) details.open = true
   }
   return (
-    <a className="link" href={`#${encodeURIComponent(id)}`} onClick={open}>
+    <a className="link" href={`#${encodeURIComponent(id)}`} aria-label={label} onClick={open}>
       {children}
     </a>
   )

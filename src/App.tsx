@@ -2,16 +2,19 @@ import { useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChangeBar } from './components/ChangeBar'
 import { Chart } from './components/Chart'
+import { ChartNote } from './components/ChartNote'
 import { FindingLink, Findings } from './components/Findings'
 import type { Choice } from './components/Findings'
 import { FilePicker } from './components/FilePicker'
-import { Headline } from './components/Headline'
+import { Headline, KeyNumbers, PageTop } from './components/Headline'
 import { Message, SafetyNet } from './components/Message'
 import { Questions } from './components/Questions'
 import { SourceDetails } from './components/Sources'
 import { Timeline } from './components/Timeline'
 import { Words } from './components/Words'
+import { YearPanel } from './components/YearPanel'
 import {
+  applySwitches,
   buildCharts,
   createSourceReader,
   foldYears,
@@ -22,10 +25,13 @@ import {
   skippedNotice,
   tellStory,
 } from './engine'
-import type { LoadedFile } from './engine'
+import type { FilingRef, LoadedFile, YearStory } from './engine'
+import { useChartNote } from './hooks/useChartNote'
 import { useChoices } from './hooks/useChoices'
 import { useFile } from './hooks/useFile'
 import { useOpenToPrint } from './hooks/useOpenToPrint'
+import { useYearPanel } from './hooks/useYearPanel'
+import type { ChartName } from './hooks/useYearPanel'
 
 export function App() {
   const { state, announcement, pickerStatus, openFile, openSample, openOriginal, refuseManyFiles } = useFile()
@@ -77,7 +83,8 @@ export function App() {
 /** The page for one file, from top to bottom. */
 function Story({ file }: { file: LoadedFile }) {
   const [showsAllYears, setShowsAllYears] = useState(false)
-  const { data, change, outlinedIn, isUnplacedOutlined, choose, undo, reset, go, back, close } = useChoices(file, () => setShowsAllYears(true))
+  const { data, choices, before, change, outlinedIn, isUnplacedOutlined, choose, undo, reset, go, back, close } = useChoices(file, () => setShowsAllYears(true))
+  const { choice, links } = useChartNote(file, choices)
 
   const { story, charts, sources, overview, switches } = useMemo(() => {
     const story = tellStory(file, data)
@@ -90,6 +97,18 @@ function Story({ file }: { file: LoadedFile }) {
     return { story, switches, charts: buildCharts(data), sources: createSourceReader(file, data), overview: groupFindings(story, data) }
   }, [file, data])
 
+  const headlineBefore = useMemo(() => (before ? tellStory(file, applySwitches(file, before)).headline.text : null), [file, before])
+
+  const { revenue, profit } = charts
+  const hasCharts = revenue.hasFigures || profit.hasFigures
+  const years = useYearPanel({
+    years: hasCharts ? story.years.map((year) => year.year) : [],
+    startYear: hasCharts ? (choice?.year ?? data.totals.latest?.year ?? null) : null,
+    rowsOnly: revenue.manyYears || !hasCharts,
+  })
+  const { shown } = years
+  const shownYear = story.years.find((year) => year.year === shown?.year)
+
   const showAllYears = () => {
     flushSync(() => setShowsAllYears(true))
     // The button is gone now, so focus moves to the first year it added.
@@ -97,9 +116,10 @@ function Story({ file }: { file: LoadedFile }) {
   }
 
   /** The bar looks the same everywhere, but sits next to what the reader is using, so Tab reaches it next. */
-  const bar = change && (
+  const bar = change?.showsBar && (
     <ChangeBar text={change.text} goTo={change.goTo} atChange={change.atChange} undone={change.undone} onGo={go} onBack={back} onUndo={undo} onClose={close} />
   )
+  const barOnChart = change?.madeOn === 'chart' && bar
   const place = change?.atChange ? change.places[0] : undefined
   const asFiled = shownAsFiled(data)
   const asFiledNotice = asFiled !== null && (
@@ -111,52 +131,81 @@ function Story({ file }: { file: LoadedFile }) {
     </p>
   )
 
+  const chartNoteText = story.chartNote && (
+    <>
+      <p>
+        <Words text={story.chartNote.text} />
+      </p>
+      {story.chartNote.findingId !== null && (
+        <FindingLink findingId={choice?.findingId ?? story.chartNote.findingId}>
+          {story.chartNote.canChange ? pageText.seeWhyOrChange : pageText.seeWhy}
+        </FindingLink>
+      )}
+    </>
+  )
+  const panel = shownYear && (
+    <YearPanel year={shownYear} filings={filingsOf(shownYear, file)} sources={sources} onPrevious={years.previous} onNext={years.next} />
+  )
+  const chartWithNote: ChartName = revenue.hasFigures ? 'revenue' : 'profit'
+  const chartProps = (name: ChartName) => ({
+    selectedYear: shown?.year ?? null,
+    panel: !years.isBeside && shown?.chart === name ? (panel ?? null) : null,
+    isBeside: years.isBeside,
+    onSelect: years.select,
+    links,
+    outlined: outlinedIn(`${name}-chart`),
+    note:
+      choice && name === chartWithNote
+        ? {
+            year: choice.year,
+            content: (isLate: boolean) => (
+              <>
+                <ChartNote choice={choice} isLate={isLate} onChoose={(on) => choose(choice.findingId, on, 'chart')}>
+                  {chartNoteText}
+                </ChartNote>
+                {barOnChart}
+              </>
+            ),
+          }
+        : null,
+  })
+
   return (
     <>
       {/* Always in the page, so screen readers announce what appears in it. */}
       <p className="announcement" role="status">
         {change?.text}
       </p>
-      <Headline file={file} story={story} sources={sources} findingsLink={overview.link} skipped={skippedNotice(file)} />
-      {charts.revenue.hasFigures && (
-        <Chart
-          name="revenue"
-          title={pageText.revenueChart}
-          hint={pageText.chartHint}
-          chart={charts.revenue}
-          sources={sources}
-          outlined={outlinedIn('revenue-chart')}
-          notice={asFiledNotice}
-        >
-          {place === 'revenue-chart' && bar}
-        </Chart>
-      )}
-      {charts.profit.hasFigures && (
-        <Chart
-          name="profit"
-          title={pageText.profitChart}
-          hint={pageText.profitScale}
-          chart={charts.profit}
-          sources={sources}
-          outlined={outlinedIn('profit-chart')}
-          notice={!charts.revenue.hasFigures && asFiledNotice}
-        >
-          {place === 'profit-chart' && bar}
-        </Chart>
-      )}
-      {story.chartNote && (
-        <div className="chart-note">
-          <p>
-            <Words text={story.chartNote.text} />
-          </p>
-          {story.chartNote.findingId !== null && (
-            <FindingLink findingId={story.chartNote.findingId}>
-              {story.chartNote.canChange ? pageText.seeWhyOrChange : pageText.seeWhy}
-            </FindingLink>
-          )}
-          <SourceDetails refs={story.chartNote.sources} sources={sources} />
-        </div>
-      )}
+      <PageTop file={file} skipped={skippedNotice(file)} />
+      <div ref={years.area} className={`record${years.hasMargin ? ' with-margin' : ''}${years.isBeside ? ' panel-beside' : ''}`}>
+        <Headline story={story} sources={sources} before={headlineBefore} />
+        <KeyNumbers story={story} sources={sources} findingsLink={overview.link} />
+        {revenue.hasFigures && (
+          <Chart name="revenue" title={pageText.revenueChart} hint={pageText.chartHint} chart={revenue} notice={asFiledNotice} {...chartProps('revenue')}>
+            {place === 'revenue-chart' && bar}
+          </Chart>
+        )}
+        {years.isBeside && panel}
+        {profit.hasFigures && (
+          <Chart
+            name="profit"
+            title={pageText.profitChart}
+            hint={pageText.profitScale}
+            chart={profit}
+            notice={!revenue.hasFigures && asFiledNotice}
+            {...chartProps('profit')}
+          >
+            {place === 'profit-chart' && bar}
+          </Chart>
+        )}
+        {/* With a full note on the chart, this is said there. */}
+        {story.chartNote && !choice && (
+          <div className="chart-note">
+            {chartNoteText}
+            <SourceDetails refs={story.chartNote.sources} sources={sources} />
+          </div>
+        )}
+      </div>
       <Timeline
         story={story}
         years={foldYears(story)}
@@ -173,9 +222,19 @@ function Story({ file }: { file: LoadedFile }) {
         sources={sources}
         onChoose={choose}
         onReset={data.switches.some((s) => !s.on) ? reset : null}
-        barFor={(id) => change?.atChange === false && change.switchId === id && bar}
+        barFor={(id) => change?.madeOn === 'finding' && !change.atChange && change.switchId === id && bar}
       />
       <Questions story={story} sources={sources} />
     </>
   )
+}
+
+/** The filings made for a year, or dated in it. Its sentences also name filings from the year they compare with. */
+function filingsOf(year: YearStory, file: LoadedFile): FilingRef[] {
+  const own = new Map<number, FilingRef>()
+  for (const ref of year.sentences.flatMap((sentence) => sentence.sources)) {
+    const filing = file.filings.find((f) => f.position === ref.position)
+    if (!filing?.financialYear || filing.financialYear.filedText.trim() === year.year) own.set(ref.position, ref)
+  }
+  return [...own.values()]
 }

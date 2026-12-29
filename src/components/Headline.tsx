@@ -5,17 +5,14 @@ import { FindingLink } from './Findings'
 import { SourceDetails, SourcePanel } from './Sources'
 import { Words } from './Words'
 
-interface Props {
+interface PageTopProps {
   file: LoadedFile
-  story: Story
-  sources: SourceReader
-  /** The text of the link to the findings. Null when there are none. */
-  findingsLink: string | null
   /** Null when every record could be read. */
   skipped: SkippedNotice | null
 }
 
-export function Headline({ file, story, sources, findingsLink, skipped }: Props) {
+/** The company, the file's note, and anything the reader should know first. */
+export function PageTop({ file, skipped }: PageTopProps) {
   return (
     <>
       <header className="top">
@@ -31,32 +28,62 @@ export function Headline({ file, story, sources, findingsLink, skipped }: Props)
           {skipped.text} <FindingLink findingId={skipped.findingId}>{skipped.link}</FindingLink>
         </p>
       )}
-      <section className="opening">
-        <div className="opening-parts">
-          <div className="headline">
-            <h1 tabIndex={-1}>
-              <Words text={story.headline.text} />
-            </h1>
-            {story.headlineLink && (
-              <p>
-                <FindingLink findingId={story.headlineLink.findingId}>{story.headlineLink.text}</FindingLink>
-              </p>
-            )}
-            <SourceDetails refs={story.headline.sources} sources={sources} />
-          </div>
-          <div className="key-numbers">
-            {story.keyNumbers.map((number, index) => (
-              <KeyNumber key={index} number={number} sources={sources} />
-            ))}
-            {findingsLink !== null && (
-              <a className="link" href="#findings">
-                {findingsLink}
-              </a>
-            )}
-          </div>
-        </div>
-      </section>
     </>
+  )
+}
+
+interface Props {
+  story: Story
+  sources: SourceReader
+  /** The headline before the last change. A sentence it didn't have is underlined for a moment. */
+  before: string | null
+}
+
+export function Headline({ story, sources, before }: Props) {
+  const old = before === null ? null : splitSentences(before)
+  return (
+    <section className="headline">
+      <h1 tabIndex={-1}>
+        {splitSentences(story.headline.text).map((sentence, index) => (
+          <span key={index} className={old && !old.includes(sentence) ? 'sentence changed' : 'sentence'}>
+            <Words text={sentence} />
+          </span>
+        ))}
+      </h1>
+      <div className="headline-links">
+        {story.headlineLink && <FindingLink findingId={story.headlineLink.findingId}>{story.headlineLink.text}</FindingLink>}
+        <SourceDetails refs={story.headline.sources} sources={sources} />
+      </div>
+    </section>
+  )
+}
+
+/** Keeps the space after each sentence, so joining the parts gives the text unchanged. */
+function splitSentences(text: string): string[] {
+  return text.split(/(?<=\. )(?=[A-Z])/)
+}
+
+interface KeyNumbersProps {
+  story: Story
+  sources: SourceReader
+  /** The text of the link to the findings. Null when there are none. */
+  findingsLink: string | null
+}
+
+export function KeyNumbers({ story, sources, findingsLink }: KeyNumbersProps) {
+  return (
+    <div className="key-room">
+      <div className="key-numbers">
+        {story.keyNumbers.map((number, index) => (
+          <KeyNumber key={index} number={number} sources={sources} />
+        ))}
+        {findingsLink !== null && (
+          <a className="link" href="#findings">
+            {findingsLink}
+          </a>
+        )}
+      </div>
+    </div>
   )
 }
 

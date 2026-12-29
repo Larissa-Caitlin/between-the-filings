@@ -1,6 +1,6 @@
 :root {
-  --background: #f6f8fa;
-  --card: #ffffff;
+  --page: #ffffff;
+  --tint: #f6f8fa;
   --text: #16202e;
   --quiet: #4a5667;
   --accent: #0b5d66;
@@ -9,10 +9,11 @@
   --reading-tint: #fff4d6;
   --line: #d9dfe6;
   --empty: #7a8696;
+  --title: 'Source Serif 4', Georgia, serif;
 
   color-scheme: light;
   color: var(--text);
-  background: var(--background);
+  background: var(--page);
   font: 400 1rem/1.5 'IBM Plex Sans', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   text-size-adjust: 100%;
@@ -52,8 +53,17 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: 500;
+  font-weight: 600;
   text-wrap: pretty;
+}
+
+/* The serif is only for the headline, titles and key numbers. */
+h1,
+h2,
+h3,
+.finding h4,
+.key-number .value {
+  font-family: var(--title);
 }
 
 ol,
@@ -75,24 +85,31 @@ button {
 }
 
 .page {
-  max-width: 1184px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 max(16px, env(safe-area-inset-right)) calc(64px + max(var(--bar-height, 0px), env(safe-area-inset-bottom)))
     max(16px, env(safe-area-inset-left));
   overflow-wrap: anywhere;
 }
 
-.page > section,
-.chart-note {
+/* Each part below the charts starts at a ruled line, like a new sheet in the same file. */
+.page > section {
   margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--text);
 }
 
+.page > .message {
+  border-top: 0;
+}
+
+.chart-section,
 .chart-note {
-  margin-top: 24px;
+  margin-top: 32px;
 }
 
 h2 {
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   line-height: 1.4;
 }
 
@@ -122,7 +139,9 @@ h1:focus {
   outline: none;
 }
 
-.announcement {
+/* Only for screen readers. */
+.announcement,
+.unseen {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -154,7 +173,7 @@ h1:focus {
   gap: 4px 24px;
   justify-content: space-between;
   padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--text);
   align-items: center;
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -172,8 +191,7 @@ h1:focus {
 .skipped {
   padding: 8px 16px;
   background: var(--reading-tint);
-  border: 1px solid var(--reading);
-  border-radius: 8px;
+  border-left: 3px solid var(--reading);
   margin-top: 16px;
 }
 
@@ -204,18 +222,45 @@ h1:focus {
 
 /* Headline and key numbers */
 
-.page > .opening {
-  margin-top: 24px;
+/* The link and the sources share a line when they fit. */
+.headline-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: center;
 }
 
-.opening-parts {
-  display: grid;
-  gap: 16px;
+.headline-links > [open] {
+  flex: 1 1 100%;
+}
+
+.record {
+  position: relative;
+  margin-top: 16px;
+}
+
+.key-room {
+  margin-top: 8px;
+}
+
+/* The sentence a choice changed, for two seconds */
+.sentence {
+  text-decoration: underline 3px transparent;
+  text-underline-offset: 5px;
+}
+
+.sentence.changed {
+  text-decoration-color: var(--reading);
+}
+
+/* An amount or year is a box of its own, so it needs its own line. */
+.sentence .together {
+  text-decoration: inherit;
 }
 
 h1 {
-  font-size: 1.5rem;
-  line-height: 1.3333;
+  font-size: 1.625rem;
+  line-height: 1.25;
 }
 
 .key-numbers {
@@ -239,7 +284,7 @@ p.key-number,
 
 .key-number .value {
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 2rem;
 }
 
@@ -313,9 +358,8 @@ summary::-webkit-details-marker {
   gap: 16px;
   margin-bottom: 16px;
   padding: 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--tint);
+  border-left: 2px solid var(--accent);
 }
 
 .filing + .filing {
@@ -361,18 +405,24 @@ summary::-webkit-details-marker {
 /* Charts: one row per year on small screens */
 
 .hint {
-  margin-top: 4px;
   color: var(--quiet);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
 
 .chart {
-  margin-top: 16px;
-  padding: 8px 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.bar {
+  border-bottom: 1px solid var(--line);
+}
+
+/* The last line belongs to what follows the year. */
+.bar:has(+ .bar-note),
+.bar:has(+ .bar-panel) {
+  border-bottom: 0;
 }
 
 .bar > button {
@@ -386,7 +436,7 @@ summary::-webkit-details-marker {
   display: grid;
   grid-template: 'year value' auto 'track track' 20px 'notes notes' auto / auto 1fr;
   gap: 0 16px;
-  padding: 8px 0;
+  padding: 8px 0 8px 15px;
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
@@ -412,6 +462,8 @@ summary::-webkit-details-marker {
 
 .our-reading .bar-notes,
 .looks-wrong .bar-notes,
+.bar-mark.our-reading .link,
+.bar-mark.looks-wrong .link,
 .mark.our-reading,
 .mark.looks-wrong {
   color: var(--reading);
@@ -466,11 +518,16 @@ summary::-webkit-details-marker {
   font-weight: 400;
 }
 
-.bar > button[aria-expanded='true'] .bar-year {
-  color: var(--text);
+/* Only the selected year has this line. A see-through one would show in high-contrast themes. */
+.bar.selected .bar-content {
+  padding-left: 12px;
+  background: var(--tint);
+  border-left: 3px solid var(--accent);
+}
+
+.bar.selected .bar-year {
+  color: var(--accent);
   font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 @media (hover: hover) {
@@ -481,9 +538,130 @@ summary::-webkit-details-marker {
   }
 }
 
-.bar-panel > .panel {
-  margin: 4px 0 12px;
-  background: var(--background);
+/* A mark that goes to its finding */
+.bar-mark {
+  display: block;
+  padding-left: 15px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* The filed figure, with our reading as a note beside it */
+
+.chart-choice {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bar-note {
+  padding: 0 0 16px 15px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chart-choice label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  cursor: pointer;
+}
+
+.chart-choice label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart-choice label > span {
+  display: grid;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.chart-choice .amount {
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.filed-option {
+  padding: 4px 12px;
+}
+
+.reading-note {
+  padding: 4px 12px 0;
+  background: var(--reading-tint);
+  border-left: 2px solid var(--reading);
+}
+
+.reading-note p {
+  color: var(--reading);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* The link goes beside the choice when there is room. */
+.reading-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reading-note p {
+  flex: 1 1 100%;
+  order: 1;
+  padding-bottom: 8px;
+}
+
+/* The selected year */
+
+.year-panel {
+  overflow-wrap: anywhere;
+}
+
+.bar-panel {
+  padding: 8px 0 16px 12px;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+}
+
+.year-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.year-panel-year {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.year-panel h3 {
+  margin: 8px 0;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+.year-panel > p {
+  margin-top: 8px;
+}
+
+.year-panel h4 {
+  margin: 16px 0 8px;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 1rem;
+}
+
+.year-panel .panel {
+  margin: 0;
 }
 
 /* Year by year */
@@ -506,13 +684,19 @@ summary::-webkit-details-marker {
   min-height: 44px;
   padding: 8px 16px;
   color: var(--accent);
-  background: var(--card);
+  background: var(--page);
   border: 1px solid var(--empty);
   border-radius: 6px;
 }
 
+.actions button:disabled {
+  color: var(--quiet);
+  border-color: var(--line);
+  cursor: default;
+}
+
 @media (hover: hover) {
-  .actions button:hover {
+  .actions button:enabled:hover {
     border-color: var(--accent);
   }
 }
@@ -545,9 +729,8 @@ summary::-webkit-details-marker {
 }
 
 .year-name {
-  color: var(--quiet);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  color: var(--accent);
+  font-weight: 500;
 }
 
 .year h3 {
@@ -626,13 +809,13 @@ section > .sentences,
   max-width: 680px;
   margin-top: 16px;
   padding: 24px 16px;
-  background: var(--card);
+  background: var(--page);
   border: 2px dashed var(--empty);
   border-radius: 8px;
 }
 
 .drop-box.over {
-  background: var(--background);
+  background: var(--tint);
   border-color: var(--accent);
   border-style: solid;
 }
@@ -646,7 +829,7 @@ section > .sentences,
 }
 
 .actions button.main {
-  color: var(--card);
+  color: var(--page);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -698,10 +881,8 @@ section > .sentences,
 }
 
 article.finding {
-  padding: 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
 }
 
 article.finding h4 {
@@ -773,12 +954,16 @@ details.finding .finding-body {
   min-width: 0;
   max-width: 680px;
   margin: 0;
-  padding: 0;
+  padding: 12px;
+  background: var(--reading-tint);
   border: 0;
+  border-left: 2px solid var(--reading);
 }
 
 .switch legend {
-  margin-bottom: 8px;
+  float: left;
+  width: 100%;
+  margin-bottom: 0;
   padding: 0;
   font-weight: 500;
 }
@@ -789,6 +974,7 @@ details.finding .finding-body {
   align-items: center;
   min-height: 48px;
   padding: 8px 16px;
+  background: var(--page);
   border: 1px solid var(--empty);
   border-radius: 6px;
   cursor: pointer;
@@ -804,6 +990,7 @@ details.finding .finding-body {
   outline-offset: 2px;
 }
 
+.chart-choice input,
 .switch input {
   flex: none;
   width: 20px;
@@ -830,7 +1017,7 @@ details.finding .finding-body {
   max-height: 60vh;
   max-height: 60dvh;
   overflow: auto;
-  background: var(--card);
+  background: var(--page);
   border-top: 2px solid var(--accent);
 }
 
@@ -840,7 +1027,7 @@ details.finding .finding-body {
   gap: 12px 24px;
   align-items: center;
   justify-content: space-between;
-  max-width: 1184px;
+  max-width: 1240px;
   margin: 0 auto;
   /* Clear of the notch and the iPhone home bar. */
   padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -862,7 +1049,6 @@ details.finding .finding-body {
 }
 
 
-
 .chart-note p {
   max-width: 680px;
 }
@@ -871,8 +1057,7 @@ details.finding .finding-body {
  * Layouts depend on the room each part has, measured in text size (rem).
  * So large text gets the phone layout, however it was made larger.
  */
-.opening,
-.chart-room,
+.key-room,
 .finding-body,
 .year {
   container-type: inline-size;
@@ -883,10 +1068,6 @@ details.finding .finding-body {
   .change-bar-content {
     padding-right: max(32px, env(safe-area-inset-right));
     padding-left: max(32px, env(safe-area-inset-left));
-  }
-
-  article.finding {
-    padding: 24px;
   }
 
   .copy {
@@ -906,14 +1087,6 @@ details.finding .finding-body {
 
   .page > section {
     margin-top: 64px;
-  }
-
-  .page > .opening + .chart-section {
-    margin-top: 24px;
-  }
-
-  .page > .chart-section + .chart-section {
-    margin-top: 48px;
   }
 }
 
@@ -942,35 +1115,106 @@ details.finding .finding-body {
   }
 }
 
-@container (min-width: 58rem) {
-  h1 {
-    font-size: 2rem;
-    line-height: 1.25;
-  }
+/* Room for a margin beside the charts, as on a marked-up statement. useYearPanel decides when. */
+.with-margin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: auto auto;
+  margin-top: 0;
+}
 
-  .opening-parts {
-    grid-template-columns: 1fr 24rem;
-    gap: 64px;
-  }
+.with-margin h1 {
+  font-size: 1.9375rem;
+  line-height: 1.1875;
+}
 
-  .key-numbers {
-    display: block;
-    border-top: 1px solid var(--line);
-  }
+.with-margin .headline {
+  padding: 12px 32px 0 0;
+}
 
-  .key-number {
-    border-top: 0;
-    border-bottom: 1px solid var(--line);
-  }
+.with-margin .chart-section,
+.with-margin .chart-note {
+  grid-column: 1 / -1;
+}
 
-  p.key-number,
-  .key-number > summary {
-    flex-direction: row;
-    justify-content: space-between;
-  }
+.with-margin .key-room {
+  grid-column: 2;
+  margin: 0;
+  padding-left: 28px;
+  border-left: 3px double var(--accent);
+}
 
-  .key-number .value {
-    font-size: 1.75rem;
+.with-margin .key-numbers {
+  display: block;
+  border-top: 0;
+}
+
+.with-margin .key-number {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.with-margin p.key-number,
+.with-margin .key-number > summary {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+/* The selected year has the rest of the margin. */
+.panel-beside {
+  grid-template-rows: auto auto auto auto auto 1fr;
+}
+
+.panel-beside::before {
+  grid-row: 1 / -1;
+  grid-column: 2;
+  border-left: 3px double var(--accent);
+  content: '';
+}
+
+.panel-beside .headline {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+
+.panel-beside .key-room {
+  grid-row: 1;
+  border-color: transparent;
+}
+
+.panel-beside .chart-section,
+.panel-beside .chart-note {
+  grid-column: 1;
+  padding-right: 32px;
+}
+
+.panel-beside .revenue-section {
+  grid-row: 3;
+  margin-top: 4px;
+}
+
+.panel-beside .profit-section {
+  grid-row: 4;
+}
+
+.panel-beside .chart-note {
+  grid-row: 5;
+}
+
+.panel-beside .year-panel {
+  position: sticky;
+  top: 0;
+  grid-row: 2 / -1;
+  grid-column: 2;
+  align-self: start;
+  padding: 12px 0 16px 31px;
+}
+
+@media (min-width: 76em) {
+  .with-margin {
+    grid-template-columns: minmax(0, 1fr) 23rem;
   }
 }
 
@@ -1004,7 +1248,7 @@ details.finding .finding-body {
   article .switch {
     grid-row: 1 / span 2;
     grid-column: 2;
-    align-content: start;
+    align-self: start;
   }
 
   article .source {
@@ -1031,95 +1275,174 @@ details.finding .finding-body {
   }
 }
 
-@container (min-width: 58rem) {
-  /* Charts: years side by side. Heights are in px, so a bar's place is its share of --height. */
-  .chart:not(.many) {
-    --height: 200;
-    --head: 2.75rem;
-    --foot: 0px;
+/* Charts beside the margin: years side by side. Heights are in px, so a bar's place is its share of --height. */
+.chart.columns {
+  --height: 180;
+  --head: 2.75rem;
+  --foot: 0px;
 
-    display: grid;
-    grid-template-columns: repeat(var(--years), minmax(0, 1fr));
-    padding: 8px 16px 16px;
+  display: grid;
+  grid-template-columns: repeat(var(--years), minmax(0, 1fr));
+  border: 0;
+}
+
+.columns.profit {
+  --height: 130;
+  --head: 4rem;
+}
+
+.columns.has-losses {
+  --foot: 4rem;
+}
+
+.columns .bar {
+  grid-row: 2;
+  border: 0;
+  text-align: center;
+}
+
+.columns .bar-content {
+  grid-template:
+    'plot' calc(var(--head) + var(--height) * 1px + var(--foot))
+    'year' auto
+    'notes' auto / 1fr;
+  padding: 0 0 4px;
+  border: 0;
+}
+
+.columns .bar-year {
+  justify-self: center;
+  padding: 4px 4px 5px;
+}
+
+.columns .bar.selected .bar-content {
+  padding-left: 0;
+  background: none;
+  border: 0;
+}
+
+.columns .bar.selected .bar-year {
+  padding-bottom: 2px;
+  border-bottom: 3px solid var(--accent);
+}
+
+.columns .bar-notes {
+  flex-direction: column;
+  text-wrap: balance;
+}
+
+.columns .bar-mark {
+  padding: 0 4px;
+}
+
+.columns .bar-mark .link {
+  justify-content: center;
+}
+
+.columns .track {
+  grid-area: plot;
+  margin: var(--head) 0 var(--foot);
+}
+
+.columns .track::before {
+  inset: auto 0 calc(var(--zero) * 1%) 0;
+  border-top: 1px solid var(--text);
+  border-left: 0;
+}
+
+.columns .none .track::before {
+  border-top-style: dashed;
+}
+
+.columns .fill {
+  top: auto;
+  right: 18%;
+  bottom: calc(var(--from) * 1%);
+  left: 18%;
+  width: auto;
+  height: calc((var(--to) - var(--from)) * 1%);
+}
+
+.columns .bar-value {
+  z-index: 1;
+  grid-area: plot;
+  align-self: end;
+  margin-bottom: calc(var(--foot) + var(--to) * var(--height) / 100 * 1px + 4px);
+  text-align: center;
+}
+
+.columns .below .bar-value {
+  align-self: start;
+  margin-top: calc(var(--head) + (100 - var(--from)) * var(--height) / 100 * 1px + 4px);
+  margin-bottom: 0;
+}
+
+/* The note stands above the bars. Its edge is in line with the middle of its bar. */
+.columns .bar-note {
+  --side: calc((var(--place) + 0.5) / var(--years) * 100%);
+
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+  margin-left: var(--side);
+  padding: 0;
+  border: 0;
+}
+
+.columns .bar-note.late {
+  justify-self: end;
+  margin-right: calc(100% - var(--side) - 1px);
+  margin-left: 0;
+}
+
+/* Room for two lines, so the bars stay where they are when the text changes. */
+.columns .reading-note p {
+  min-height: 3rem;
+}
+
+.columns .chart-choice {
+  grid-template-columns: minmax(0, 26rem) auto;
+}
+
+.columns .late .chart-choice {
+  grid-template-columns: auto minmax(0, 26rem);
+}
+
+.columns .late .reading-note {
+  border-right: 2px solid var(--reading);
+  border-left: 0;
+}
+
+/* The line from the note to the figure above the bar. It gets longer when the bar gets shorter. */
+.columns .has-note .bar-content {
+  clip-path: inset(0 -100vw -100vh);
+}
+
+.columns .has-note .bar-value {
+  position: relative;
+}
+
+.columns .has-note .bar-value::before {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: calc(50% - 1px);
+  height: 100vh;
+  border-left: 2px solid var(--reading);
+  content: '';
+}
+
+/* The only motion: the bars, and what a choice changed. */
+@media (prefers-reduced-motion: no-preference) {
+  .fill,
+  .bar-value {
+    transition-duration: 400ms;
+    transition-property: left, bottom, width, height, margin-top, margin-bottom, background-color;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .chart.profit:not(.many) {
-    --height: 140;
-    --head: 4rem;
-  }
-
-  .chart.has-losses:not(.many) {
-    --foot: 4rem;
-  }
-
-  .chart:not(.many) .bar {
-    grid-row: 1;
-  }
-
-  .chart:not(.many) .bar-panel {
-    grid-column: 1 / -1;
-  }
-
-  .chart:not(.many) .bar-content {
-    grid-template:
-      'plot' calc(var(--head) + var(--height) * 1px + var(--foot))
-      'year' auto
-      'notes' auto / 1fr;
-    padding: 0 0 8px;
-    text-align: center;
-  }
-
-  .chart:not(.many) .bar-year {
-    padding-top: 8px;
-  }
-
-  .chart:not(.many) .bar-notes {
-    flex-direction: column;
-    padding: 0 4px;
-    text-wrap: balance;
-  }
-
-  .chart:not(.many) .track {
-    grid-area: plot;
-    margin: var(--head) 0 var(--foot);
-  }
-
-  .chart:not(.many) .track::before {
-    inset: auto 0 calc(var(--zero) * 1%) 0;
-    border-top: 1px solid var(--empty);
-    border-left: 0;
-  }
-
-  .chart:not(.many) .none .track::before {
-    border-top-style: dashed;
-  }
-
-  .chart:not(.many) .fill {
-    top: auto;
-    right: 20%;
-    bottom: calc(var(--from) * 1%);
-    left: 20%;
-    width: auto;
-    height: calc((var(--to) - var(--from)) * 1%);
-  }
-
-  .chart:not(.many) .bar-value {
-    z-index: 1;
-    grid-area: plot;
-    align-self: end;
-    margin-bottom: calc(var(--foot) + var(--to) * var(--height) / 100 * 1px + 4px);
-    padding: 0 4px;
-    text-align: center;
-  }
-
-  .chart:not(.many) .below .bar-value {
-    align-self: start;
-    margin-top: calc(var(--head) + (100 - var(--from)) * var(--height) / 100 * 1px + 4px);
-    margin-bottom: 0;
-  }
-
-  .bar-panel > .panel {
-    margin: 8px 0 0;
+  .sentence {
+    transition: text-decoration-color 200ms;
   }
 }
 
@@ -1168,15 +1491,22 @@ details.finding .finding-body {
   .actions,
   .change-bar,
   .link,
-  .chart-section:first-of-type .hint {
+  .revenue-section .hint {
     display: none;
   }
 
-  .picker {
+  /* The year list prints every year in full, so the selected one isn't printed twice. */
+  .picker,
+  .year-panel,
+  .bar-panel,
+  .panel-beside::before {
     display: none;
   }
 
-  .bar-panel[hidden],
+  .record {
+    display: block;
+  }
+
   .earlier-years[hidden] {
     display: block;
   }

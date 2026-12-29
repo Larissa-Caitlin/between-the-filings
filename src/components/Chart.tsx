@@ -1,73 +1,87 @@
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { Chart as ChartData, ChartBar, SourceReader } from '../engine'
-import { SourcePanel } from './Sources'
+import type { Chart as ChartData, ChartBar } from '../engine'
+import type { ChartName } from '../hooks/useYearPanel'
+import { FindingLink } from './Findings'
 import { Words } from './Words'
 
 interface Props {
-  name: 'revenue' | 'profit'
+  name: ChartName
   title: string
   hint: string
   chart: ChartData
-  sources: SourceReader
+  /** Marked in both charts. */
+  selectedYear: string | null
+  /** The selected year's panel, when it opens under its row in this chart. */
+  panel: ReactNode
+  /** The panel is beside the charts, so the years stand side by side. */
+  isBeside: boolean
+  onSelect: (year: string, chart: ChartName, button: HTMLElement) => void
+  /** The finding behind each marked year that has no full note. */
+  links: ReadonlyMap<string, string>
+  /** The one full note, when it belongs in this chart. */
+  note: { year: string; content: (isLate: boolean) => ReactNode } | null
   /** A year to outline for a moment, because it just changed. */
   outlined: string | null
-  /** Shown beside the title. */
+  /** Shown below the bars, so they stay where they are when it appears. */
   notice?: ReactNode
   /** Comes after the chart. */
   children?: ReactNode
 }
 
-export function Chart({ name, title, hint, chart, sources, outlined, notice, children }: Props) {
-  const [openYear, setOpenYear] = useState<string | null>(null)
+export function Chart({ name, title, hint, chart, selectedYear, panel, isBeside, onSelect, links, note, outlined, notice, children }: Props) {
   const position = { '--zero': chart.zero, '--years': chart.bars.length } as CSSProperties
   return (
-    <section className="chart-section" aria-labelledby={`${name}-title`}>
+    <section className={`chart-section ${name}-section`} aria-labelledby={`${name}-title`}>
       <div className="section-head">
         <h2 id={`${name}-title`}>{title}</h2>
-        {notice}
+        <p className="hint">{hint}</p>
       </div>
-      <p className="hint">{hint}</p>
-      <div className="chart-room">
-        <ol className={`chart ${name}${chart.manyYears ? ' many' : ''}${chart.zero > 0 ? ' has-losses' : ''}`} style={position}>
-          {chart.bars.map((bar) => {
-            const panelId = `${name}-${bar.year}`
-            const isOpen = openYear === bar.year
-            const place = { id: `${name}-bar-${bar.year}`, className: bar.year === outlined ? 'bar outlined' : 'bar' }
-            if (bar.sources.length === 0) {
-              return (
-                <li key={bar.year} {...place} tabIndex={-1}>
-                  <BarContent bar={bar} />
+      <ol className={`chart ${name}${isBeside ? ' columns' : ''}${chart.zero > 0 ? ' has-losses' : ''}`} style={position}>
+        {chart.bars.map((bar, index) => {
+          const isSelected = bar.year === selectedYear
+          const isOpenHere = isSelected && panel !== null
+          const hasNote = note?.year === bar.year
+          const isLate = index * 2 >= chart.bars.length - 1
+          const findingId = bar.notes.length > 0 ? links.get(bar.year) : undefined
+          const state = `${isSelected ? ' selected' : ''}${hasNote ? ' has-note' : ''}${bar.year === outlined ? ' outlined' : ''}`
+          return (
+            <Fragment key={bar.year}>
+              <li id={`${name}-bar-${bar.year}`} className={`bar${state}`}>
+                <button
+                  type="button"
+                  id={`${name}-button-${bar.year}`}
+                  {...(isBeside ? { 'aria-pressed': isSelected } : { 'aria-expanded': isOpenHere })}
+                  aria-controls={isBeside || isOpenHere ? 'year-panel' : undefined}
+                  onClick={(event) => onSelect(bar.year, name, event.currentTarget)}
+                >
+                  <BarContent bar={bar} notes={findingId === undefined ? bar.notes : bar.notes.slice(1)} />
+                </button>
+                {findingId !== undefined && (
+                  <span className={`bar-mark ${bar.tone}`}>
+                    <FindingLink findingId={findingId} label={`${bar.notes[0]}, ${bar.year}`}>
+                      {bar.notes[0]}
+                    </FindingLink>
+                  </span>
+                )}
+              </li>
+              {hasNote && (
+                <li className={isLate ? 'bar-note late' : 'bar-note'} style={{ '--place': index } as CSSProperties}>
+                  {note.content(isLate)}
                 </li>
-              )
-            }
-            return (
-              <Fragment key={bar.year}>
-                <li {...place}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => setOpenYear(isOpen ? null : bar.year)}
-                  >
-                    <BarContent bar={bar} />
-                  </button>
-                </li>
-                {/* Always in the page, so it can be found and printed. */}
-                <li id={panelId} className="bar-panel" hidden={!isOpen}>
-                  <SourcePanel refs={bar.sources} sources={sources} />
-                </li>
-              </Fragment>
-            )
-          })}
-        </ol>
-      </div>
+              )}
+              {isOpenHere && <li className="bar-panel">{panel}</li>}
+            </Fragment>
+          )
+        })}
+      </ol>
+      {notice}
       {children}
     </section>
   )
 }
 
-function BarContent({ bar }: { bar: ChartBar }) {
+function BarContent({ bar, notes }: { bar: ChartBar; notes: readonly string[] }) {
   const position = { '--from': bar.from, '--to': bar.to } as CSSProperties
   return (
     <span className={`bar-content ${bar.tone}${bar.below ? ' below' : ''}`} style={position}>
@@ -78,9 +92,9 @@ function BarContent({ bar }: { bar: ChartBar }) {
       <span className="track" aria-hidden="true">
         <span className="fill" />
       </span>
-      {bar.notes.length > 0 && (
+      {notes.length > 0 && (
         <span className="bar-notes">
-          {bar.notes.map((note) => (
+          {notes.map((note) => (
             <span key={note}>{note}</span>
           ))}
         </span>
