@@ -13,14 +13,14 @@ export function SourceDetails({ refs, sources }: Props) {
   return (
     <details className="source">
       <summary>{sources.label(refs)}</summary>
-      <SourcePanel refs={refs} sources={sources} />
+      <SourcePanel refs={sources.order(refs)} sources={sources} />
     </details>
   )
 }
 
-/** What each filing says: the filed value, unit, ID and date. */
+/** What each filing says, in the order given: the filed value, unit, ID and date. */
 export function SourcePanel({ refs, sources }: Props) {
-  const { shown, more } = limitList(sources.order(refs))
+  const { shown, more } = limitList(refs)
   return (
     <div className="panel">
       {sources.read(shown).map((filing) => (

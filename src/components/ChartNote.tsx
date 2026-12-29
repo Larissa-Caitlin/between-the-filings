@@ -11,7 +11,7 @@ interface Props {
   children: ReactNode
 }
 
-/** The filed figure, clean, with our reading as a note beside it. A line joins the note to its bar. */
+/** Two options: the filed figure, and our reading in a note beside it. A line joins the note to its bar. */
 export function ChartNote({ choice, isLate, onChoose, children }: Props) {
   const option = (on: boolean) => {
     const { label, value } = on ? choice.reading : choice.filed

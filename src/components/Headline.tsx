@@ -98,7 +98,7 @@ function KeyNumber({ number, sources }: { number: Story['keyNumbers'][number]; s
   return (
     <details className="key-number">
       <summary>{row}</summary>
-      <SourcePanel refs={number.sources} sources={sources} />
+      <SourcePanel refs={sources.order(number.sources)} sources={sources} />
     </details>
   )
 }

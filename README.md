@@ -6,7 +6,7 @@ One page that turns a company's MCA filings into a story a business owner can un
 
 The sample company, Tarangini Packaging Private Limited, and all its figures are made up. Its records are in [filings.json](public/samples/filings.json).
 
-![The top of the page on a laptop: a headline about Tarangini Packaging, three key numbers, and a bar chart of revenue by year.](docs/screenshot.png)
+![The top of the page on a laptop: a headline about Tarangini Packaging, three key numbers, and a bar chart of revenue by year. A note above the 2023-24 bar offers ₹8.91 lakh as filed or ₹8.91 crore as our reading. A panel beside the chart shows that year's story and its filing.](docs/screenshot.png)
 
 ## What it does
 
@@ -38,9 +38,10 @@ The reasons behind the main choices are in [DECISIONS.md](DECISIONS.md).
 
 ## Try it
 
-1. Under "Where we made a judgement", change the 2023-24 unit to "As filed: lakh". Then use "See the chart" in the bar at the bottom.
-2. Select any bar to see where its figure came from.
-3. At the end of the page, open the Empty, Broken and Very long samples, or a file of your own.
+1. On the revenue chart, pick "As filed: lakh" for 2023-24. The bars, the headline and the rest of the page change with it.
+2. Select any year to see its story and its filings as they were filed. "Previous year" and "Next year" move through the years.
+3. Under "Where we made a judgement", try the other two choices.
+4. At the end of the page, open the Empty, Broken and Very long samples, or a file of your own.
 
 ## Run it
 

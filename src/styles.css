@@ -546,10 +546,39 @@ summary::-webkit-details-marker {
   line-height: 1.25rem;
 }
 
+/* The two options of a choice look the same on the chart and in the findings. */
+
+.chart-choice label,
+.switch label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  background: var(--page);
+  border: 1px solid var(--empty);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.chart-choice label:has(:checked),
+.switch label:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.chart-choice label:has(:focus-visible),
+.switch label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* The filed figure, with our reading as a note beside it */
 
 .chart-choice {
   display: grid;
+  /* Side by side when both options fit, one above the other when they don't. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0;
   min-width: 0;
   margin: 0;
@@ -563,16 +592,9 @@ summary::-webkit-details-marker {
 }
 
 .chart-choice label {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+  flex: 1 1 auto;
   min-height: 52px;
-  cursor: pointer;
-}
-
-.chart-choice label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  padding: 3px 12px;
 }
 
 .chart-choice label > span {
@@ -588,11 +610,11 @@ summary::-webkit-details-marker {
 }
 
 .filed-option {
-  padding: 4px 12px;
+  padding: 8px 12px;
 }
 
 .reading-note {
-  padding: 4px 12px 0;
+  padding: 8px 12px 0;
   background: var(--reading-tint);
   border-left: 2px solid var(--reading);
 }
@@ -607,9 +629,9 @@ summary::-webkit-details-marker {
 .reading-note {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 4px 16px;
   align-items: center;
-  justify-content: space-between;
+  align-content: start;
 }
 
 .reading-note p {
@@ -968,28 +990,6 @@ details.finding .finding-body {
   font-weight: 500;
 }
 
-.switch label {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 48px;
-  padding: 8px 16px;
-  background: var(--page);
-  border: 1px solid var(--empty);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.switch label:has(:checked) {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.switch label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .chart-choice input,
 .switch input {
   flex: none;
@@ -1001,6 +1001,7 @@ details.finding .finding-body {
 }
 
 @media (hover: hover) {
+  .chart-choice label:hover,
   .switch label:hover {
     border-color: var(--accent);
   }

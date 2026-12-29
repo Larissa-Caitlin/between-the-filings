@@ -138,7 +138,8 @@ function Story({ file }: { file: LoadedFile }) {
       </p>
       {story.chartNote.findingId !== null && (
         <FindingLink findingId={choice?.findingId ?? story.chartNote.findingId}>
-          {story.chartNote.canChange ? pageText.seeWhyOrChange : pageText.seeWhy}
+          {/* On the chart, the choice is already beside this link. */}
+          {story.chartNote.canChange && !choice ? pageText.seeWhyOrChange : pageText.seeWhy}
         </FindingLink>
       )}
     </>
@@ -229,12 +230,20 @@ function Story({ file }: { file: LoadedFile }) {
   )
 }
 
-/** The filings made for a year, or dated in it. Its sentences also name filings from the year they compare with. */
+/**
+ * The filings made for a year, or dated in it: its accounts first, then the rest by filed date.
+ * Its sentences also name filings from the year they compare with, which are left out.
+ */
 function filingsOf(year: YearStory, file: LoadedFile): FilingRef[] {
-  const own = new Map<number, FilingRef>()
-  for (const ref of year.sentences.flatMap((sentence) => sentence.sources)) {
-    const filing = file.filings.find((f) => f.position === ref.position)
-    if (!filing?.financialYear || filing.financialYear.filedText.trim() === year.year) own.set(ref.position, ref)
+  const named = new Map(year.sentences.flatMap((sentence) => sentence.sources).map((ref) => [ref.position, ref]))
+  const accounts: FilingRef[] = []
+  const others: FilingRef[] = []
+  // The engine keeps filings in filed date order.
+  for (const { position, kind, financialYear } of file.filings) {
+    const ref = named.get(position)
+    named.delete(position)
+    if (ref && (!financialYear || financialYear.filedText.trim() === year.year)) (kind === 'accounts' ? accounts : others).push(ref)
   }
-  return [...own.values()]
+  // Any left are records we couldn't use.
+  return [...accounts, ...others, ...named.values()]
 }
